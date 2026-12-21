@@ -5580,6 +5580,10 @@ ipcMain.handle('hive:setAgentHold', (_evt, id: unknown, hold: unknown) => {
 });
 ipcMain.handle('hive:wake', async (_evt, id: unknown) => {
   if (typeof id !== 'string' || !id) return { ok: false, error: 'invalid id' };
+  // The Wake button is a person's choice. An agent the guardrail (or a crash
+  // loop) held back still shows as sleeping, and without this its Wake could
+  // never work: the start below refuses a held agent.
+  hive.clearRestoreHold(id);
   try { await agentDemand.wake(id); return { ok: true }; } catch (e) { return { ok: false, error: e instanceof Error ? e.message : String(e) }; }
 });
 ipcMain.handle('hive:board', () => hive.board());

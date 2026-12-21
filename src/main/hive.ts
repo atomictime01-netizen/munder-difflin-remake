@@ -2004,6 +2004,26 @@ export class HiveManager {
   }
 
   /**
+   * A person asked for this agent to start: drop the hold that keeps it out of
+   * the automatic restore. The hold is for what the app does unasked; a click
+   * on Wake is a choice. True when a hold was dropped. Never throws.
+   */
+  clearRestoreHold(id: string): boolean {
+    const root = this.root();
+    if (!root) return false;
+    try {
+      const reg = this.registry();
+      const agent = reg.agents[id];
+      if (!agent?.restoreHold || agent.archived) return false;
+      const was = agent.restoreHold;
+      agent.restoreHold = undefined;
+      this.atomicWriteJson(join(root, 'registry.json'), reg);
+      this.appendLog({ kind: 'hold-cleared', agentId: id, hold: was, by: 'person' });
+      return true;
+    } catch { return false; }
+  }
+
+  /**
    * Count a run that ended on its own, and hold the agent back from the next
    * automatic restore once QUICK_EXITS_TO_HOLD short runs come in a row (a
    * crash loop). `null` clears the count (a person's Stop, or a run that has

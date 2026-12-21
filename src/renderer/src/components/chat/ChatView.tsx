@@ -39,6 +39,7 @@ import { Icon, type IconName } from '../Icon';
 import { PixelButton } from '../PixelButton';
 import { clockOf } from '../historyModel';
 import { ChatFileRow, openChatRef } from './ChatFiles';
+import { SleepOverlay } from '../SleepOverlay';
 import { useChatFeed } from './useChatFeed';
 import { usePtyStreamTap } from './usePtyStreamTap';
 import './chat.css';
@@ -554,6 +555,8 @@ export function ChatView({ agent, onOpenTerminal, onStream }: ChatViewProps) {
       <div ref={scroller} onScroll={onScroll} data-chat-scroll style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden' }}>
         <div ref={content} role="log" aria-live="polite" aria-relevant="additions">{body}</div>
       </div>
+      {/* The same Wake box the terminal shows, so a sleeping agent can be woken from here. */}
+      {agent.ptyId && <SleepOverlay ptyId={agent.ptyId} />}
       {(!atBottom || (!!feed.win.fileId && !feed.win.live)) && (
         <div style={{ position: 'absolute', insetInline: 0, bottom: agent.status === 'blocked' ? 64 : 8, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
           <span style={{ pointerEvents: 'auto' }}>
