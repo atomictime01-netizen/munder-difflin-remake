@@ -161,6 +161,7 @@
     "restoreAll": "restaurar todos ({{count}})"
   },
   "sidebar": {
+    "chat": "chat",
     "terminal": "terminal",
     "history": "histórico",
     "git": "git",
@@ -753,6 +754,7 @@
     "ideTitle": "Abrir o IDE: navegue e edite arquivos no espaço de trabalho do agente selecionado e veja as alterações sem commit como diff.",
     "ide": "IDE",
     "tabs": {
+      "chat": "chat",
       "terminal": "terminal",
       "floor": "monitor",
       "tasks": "tarefas",
@@ -1193,7 +1195,8 @@
     "readFailed": "Não foi possível ler o histórico. O app tenta de novo em instantes."
   },
   "where": {
-    "history": "Histórico"
+    "history": "Histórico",
+    "chat": "Chat"
   },
   "setupPanel": {
     "versionNotice": "Versão instalada: {{installed}}. Este app é testado com {{pinned}}. Nada foi alterado.",
@@ -2452,5 +2455,47 @@
     "assistant": "assistente",
     "noBoss": "O chefe ainda não chegou.",
     "noRooms": "Ainda não há projetos. Quando o chefe contratar um agente em uma pasta de projeto, uma sala para esse projeto aparece aqui."
+  },
+  "chat": {
+    "empty": "Ainda não há mensagens. Diga olá para {{name}} abaixo.",
+    "unsupported": "O chat ainda não consegue ler a conversa deste agente. Use a aba Terminal para falar com ele.",
+    "readFailed": "Não foi possível ler a conversa. Tentando de novo…",
+    "loadEarlier": "Mostrar mensagens anteriores",
+    "start": "Início da conversa",
+    "jump": "Ir para o mais recente",
+    "thinking": "Pensando",
+    "working": "Trabalhando",
+    "compacting": "Organizando a memória",
+    "blocked": "{{name}} precisa da sua resposta",
+    "blockedHint": "Abra a aba Terminal para responder.",
+    "openTerminal": "Abrir Terminal",
+    "workedFor": "Trabalhou por {{time}}",
+    "steps": "Etapas: {{count}}",
+    "earlierSteps": "Etapas anteriores: {{count}}",
+    "mailFrom": "Mensagem de {{from}}",
+    "auto": "Atualização automática",
+    "briefed": "Sessão iniciada",
+    "openFile": "Abrir",
+    "showInFolder": "Mostrar na pasta",
+    "openFailed": "Não foi possível abrir esse arquivo.",
+    "imageAlt": "Imagem: {{name}}",
+    "close": "Fechar",
+    "sending": "Enviando…",
+    "showMore": "Mostrar mais",
+    "showLess": "Mostrar menos",
+    "step": {
+      "thought": "Pensou",
+      "read": "Leu um arquivo",
+      "edit": "Editou um arquivo",
+      "write": "Escreveu um arquivo",
+      "command": "Executou um comando",
+      "search": "Pesquisou nos arquivos",
+      "web": "Pesquisou na web",
+      "helper": "Pediu ajuda a um assistente",
+      "todo": "Atualizou a lista de tarefas",
+      "message": "Enviou uma mensagem",
+      "wait": "Aguardou",
+      "tool": "Usou uma ferramenta"
+    }
   }
 }

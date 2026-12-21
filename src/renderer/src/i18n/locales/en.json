@@ -161,6 +161,7 @@
     "restoreAll": "restore all ({{count}})"
   },
   "sidebar": {
+    "chat": "chat",
     "terminal": "terminal",
     "history": "history",
     "git": "git",
@@ -753,6 +754,7 @@
     "ideTitle": "Open the IDE: browse and edit files in the selected agent's workspace, and see uncommitted changes as a diff.",
     "ide": "IDE",
     "tabs": {
+      "chat": "chat",
       "terminal": "terminal",
       "floor": "monitor",
       "tasks": "tasks",
@@ -1193,7 +1195,8 @@
     "readFailed": "History could not be read. The app tries again in a moment."
   },
   "where": {
-    "history": "History"
+    "history": "History",
+    "chat": "Chat"
   },
   "setupPanel": {
     "versionNotice": "Installed {{installed}}. This app is tested with {{pinned}}. Nothing was changed.",
@@ -2452,5 +2455,47 @@
     "assistant": "assistant",
     "noBoss": "The boss is not in yet.",
     "noRooms": "No projects yet. When the boss hires an agent into a project folder, a room for that project appears here."
+  },
+  "chat": {
+    "empty": "No messages yet. Say hello to {{name}} below.",
+    "unsupported": "Chat can't read this agent's conversation yet. Use the Terminal tab to talk to it.",
+    "readFailed": "The conversation couldn't be read. Trying again…",
+    "loadEarlier": "Show earlier messages",
+    "start": "Start of the conversation",
+    "jump": "Jump to latest",
+    "thinking": "Thinking",
+    "working": "Working",
+    "compacting": "Tidying its memory",
+    "blocked": "{{name}} needs your answer",
+    "blockedHint": "Open the Terminal tab to reply.",
+    "openTerminal": "Open Terminal",
+    "workedFor": "Worked for {{time}}",
+    "steps": "Steps: {{count}}",
+    "earlierSteps": "Earlier steps: {{count}}",
+    "mailFrom": "Message from {{from}}",
+    "auto": "Automatic update",
+    "briefed": "Session started",
+    "openFile": "Open",
+    "showInFolder": "Show in folder",
+    "openFailed": "That file couldn't be opened.",
+    "imageAlt": "Image: {{name}}",
+    "close": "Close",
+    "sending": "Sending…",
+    "showMore": "Show more",
+    "showLess": "Show less",
+    "step": {
+      "thought": "Thought",
+      "read": "Read a file",
+      "edit": "Edited a file",
+      "write": "Wrote a file",
+      "command": "Ran a command",
+      "search": "Searched the files",
+      "web": "Looked on the web",
+      "helper": "Asked a helper",
+      "todo": "Updated its to-do list",
+      "message": "Sent a message",
+      "wait": "Waited",
+      "tool": "Used a tool"
+    }
   }
 }
