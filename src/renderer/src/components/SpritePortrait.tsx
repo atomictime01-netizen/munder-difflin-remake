@@ -1,44 +1,35 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { OfficeCharacterName } from '@/scene/office/castRoster';
-/* Size only. The PAINTER is loaded dynamically below, so portraitArt (hundreds
-   of lines of procedural sprite drawing) is fetched only when a portrait is
-   drawn. See castRoster.ts for why these two constants live there. */
-import { PORTRAIT_W, PORTRAIT_H } from '@/scene/office/castRoster';
+/* Sizes only. The PAINTER is loaded dynamically below, so the drawing code is
+   fetched only when a portrait is drawn. See castRoster.ts for why these
+   constants live there. */
+import { PORTRAIT_H, PORTRAIT_SRC } from '@/scene/office/castRoster';
 import { useSeason } from '@/design/season';
 import { avatarsVersion, subscribeAvatars } from '@/scene/office/avatarRegistry';
 
-const FRAME_W = PORTRAIT_W;
-const FRAME_H = PORTRAIT_H;
-
-/** Pixels per source pixel for a box `boxPx` tall: the NEAREST WHOLE multiple
- *  of the native frame height, never below 1. A fractional blit with smoothing
- *  off drops sprite rows unevenly, so the face comes out mangled AND small. */
-function snapPortraitScale(boxPx: number): number {
-  return Math.max(1, Math.round(boxPx / FRAME_H));
-}
-
-/** Backing scale for a box SMALLER than one native frame, where no whole
- *  multiple can fit the box: paint at 2x and let the browser downsample
- *  smoothly, which keeps every feature instead of dropping rows. */
-const SUB_NATIVE_SCALE = 2;
-
 export interface SpritePortraitProps {
   character: OfficeCharacterName;
-  /** Pixels per source pixel. Whole numbers are exact; half-steps (1.5, 2.5)
-   *  double every other row, which pixel art survives. The blit runs with
-   *  smoothing off, so nothing here is ever interpolated. */
+  /** The tile's size in steps of PORTRAIT_H CSS pixels: 1 is 24px, 2 is 48px.
+   *  Half steps are fine. Ignored when `size` is given. */
   scale?: number;
-  /** Fit the sprite to a box `size` px tall. At or above the native frame
-   *  height the scale snaps to a whole multiple and the canvas IS that snapped
-   *  box, pixelated. Below it the sprite is painted at SUB_NATIVE_SCALE and
-   *  downsampled smoothly into the box, because no whole multiple fits.
-   *  Omitted, `scale` decides. */
+  /** The tile's size in CSS pixels. The tile is square. */
   size?: number;
   background?: string;
 }
 
-/** An agent's identity tile: the static standing portrait, composed
- *  procedurally in portraitArt. */
+/** Canvas pixels per art pixel for a tile `box` CSS pixels wide: the smallest
+ *  WHOLE multiple that covers the tile on this screen, and never less than 2.
+ *  The art is blown up by a whole number with smoothing off, so every art
+ *  pixel is a clean square, and the browser then fits that to the tile. A
+ *  tile is rarely a whole multiple of the 36px art (a 40px map node, a 125%
+ *  display), and blowing the art up by a fraction instead drops or doubles
+ *  rows unevenly, which is what mangles a face. */
+function backingScale(box: number): number {
+  const dpr = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1;
+  return Math.max(2, Math.ceil((box * dpr) / PORTRAIT_SRC));
+}
+
+/** An agent's identity tile: the head and shoulders of its character. */
 export function SpritePortrait({
   character,
   scale = 2,
@@ -46,10 +37,9 @@ export function SpritePortrait({
   background = 'transparent'
 }: SpritePortraitProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  // Halloween dresses the cast (costumes.ts), so a season change repaints.
   const season = useSeason();
-  const subNative = size !== undefined && size < FRAME_H;
-  const paintScale = size === undefined ? scale : subNative ? SUB_NATIVE_SCALE : snapPortraitScale(size);
+  const box = Math.max(1, Math.round(size ?? PORTRAIT_H * scale));
+  const k = backingScale(box);
   // A `custom:<id>` character repaints when that avatar is edited or removed.
   // Built-ins never change, so for them this is one extra dependency that
   // never fires.
@@ -61,40 +51,32 @@ export function SpritePortrait({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     let cancelled = false;
-    ctx.imageSmoothingEnabled = false;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    if (background !== 'transparent') {
-      ctx.fillStyle = background;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-    }
     void import('@/scene/office/portraitArt')
-      .then(({ paintPortrait }) => { if (!cancelled) paintPortrait(ctx, character, paintScale); })
+      .then(({ paintPortrait }) => {
+        if (cancelled) return;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        paintPortrait(ctx, character, k);
+      })
       .catch(() => { /* chunk load race */ });
     return () => { cancelled = true; };
-  }, [character, paintScale, background, avatarsAt, season]);
+  }, [character, k, avatarsAt, season]);
 
-  // A fractional scale can land on a fractional pixel count; the canvas
-  // attributes are integers either way, so round once and use the same number
-  // for the backing store and the CSS box (a mismatch is what makes pixel art
-  // blurry).
-  const w = Math.round(FRAME_W * paintScale);
-  const h = Math.round(FRAME_H * paintScale);
-  // The CSS box equals the backing store, except below one native frame: the
-  // whole-multiple backing store shrinks smoothly into the box the caller
-  // asked for, which reads clearer at that size than dropped pixel rows.
-  const cssW = subNative ? Math.round(size * (FRAME_W / FRAME_H)) : w;
-  const cssH = subNative ? size : h;
-
+  // Pixelated when the tile is an exact multiple of the art; otherwise the
+  // browser's smooth fit of the clean blow-up, which keeps every feature.
+  const exact = (PORTRAIT_SRC * k) % box === 0 && typeof window !== 'undefined' && Number.isInteger(window.devicePixelRatio || 1);
   return (
     <canvas
       ref={canvasRef}
-      width={w}
-      height={h}
+      width={PORTRAIT_SRC * k}
+      height={PORTRAIT_SRC * k}
       style={{
-        width: cssW,
-        height: cssH,
-        imageRendering: subNative ? 'auto' : 'pixelated',
-        flexShrink: size !== undefined ? 0 : undefined
+        width: box,
+        height: box,
+        imageRendering: exact ? 'pixelated' : 'auto',
+        // A style, not a canvas fill: the callers pass a CSS variable.
+        background,
+        flexShrink: 0,
+        display: 'block'
       }}
     />
   );

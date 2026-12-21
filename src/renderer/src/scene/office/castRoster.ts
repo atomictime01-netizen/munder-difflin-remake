@@ -26,8 +26,8 @@ import {
   type PresetAvatarId,
   CUSTOM_PREFIX,
   isCustomAvatarId,
+  presetArchetype,
   presetIndexOf,
-  presetRecipe,
   rgbToHex
 } from '@shared/avatars';
 import { getCustomAvatar } from './avatarRegistry';
@@ -94,7 +94,8 @@ export function castMemberFor(name: string): CastMember | undefined {
   }
   const p = presetIndexOf(name);
   if (p !== null) {
-    return { name: name as PresetAvatarId, displayName: `Preset ${p + 1}`, shirt: rgbToHex(presetRecipe(p).c1), blurb: `Preset ${p + 1}` };
+    const a = presetArchetype(p);
+    return { name: name as PresetAvatarId, displayName: a.name, shirt: rgbToHex(a.accent), blurb: `${a.name} · ${a.theme}` };
   }
   return undefined;
 }
@@ -103,10 +104,13 @@ export function hexToNumber(hex: string): number {
   return parseInt(hex.replace('#', ''), 16);
 }
 
-/** Portrait frame size, in source pixels. Lives HERE rather than in portraitArt
- *  so a component can size its canvas without importing the painter: SpritePortrait
- *  needs these two numbers synchronously at render, and loads the painting code
- *  dynamically. portraitArt re-exports
- *  them, so its own callers are unaffected. */
-export const PORTRAIT_W = 18;
-export const PORTRAIT_H = 28;
+/** How big an identity tile is at `scale` 1, in CSS pixels. Lives HERE rather
+ *  than in portraitArt so a component can size its canvas without importing
+ *  the painter: SpritePortrait needs these numbers synchronously at render,
+ *  and loads the painting code dynamically. portraitArt re-exports them. */
+export const PORTRAIT_W = 24;
+export const PORTRAIT_H = 24;
+/** The portrait's own size in art pixels: a square cut from the figure. The
+ *  two numbers above are how big a tile is at `scale` 1, in CSS pixels; this
+ *  is what is painted into it. */
+export const PORTRAIT_SRC = 36;

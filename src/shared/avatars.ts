@@ -1,10 +1,10 @@
 /**
  * Avatar recipes: the DATA behind every sprite the app draws.
  *
- * A sprite is not an image file. `portraitArt.ts` draws an 18×28 bust and an
- * 18×32 walking figure from a small flat object (skin, face, eyes, hair, one
- * garment, a few colours). The fifteen Office characters are fifteen such
- * objects. This module holds the vocabulary those objects are written in, so
+ * A sprite is not an image file. `chibiArt.ts` draws a two-heads-tall chibi
+ * figure from a small flat object (skin, eyes, hair, headwear, one outfit, a
+ * few colours). The fifteen Office characters are fifteen such objects, and
+ * so are the named archetypes at the bottom of this file. This module holds the vocabulary those objects are written in, so
  * three things can agree on it without importing the painter:
  *
  *   - main, which persists the user's custom avatars inside config.json and
@@ -47,6 +47,42 @@ export type Mouth = typeof MOUTHS[number];
 export const FACIALS = ['mustache', 'mustacheSm', 'stubble', 'goatee'] as const;
 export type Facial = typeof FACIALS[number];
 
+// ─── the anime look ─────────────────────────────────────────────────────────
+// Every character is drawn as a chibi (chibiArt.ts): a big round head with
+// large eyes, hair in a back shape plus a fringe and side locks, headwear, and
+// a small body in one outfit. A recipe with `style: 'anime'` says so in its
+// own fields; an older recipe is read through `asAnime` first.
+export const ANIME_HAIR = [
+  'short', 'messy', 'spiky', 'slick', 'buzz', 'bob', 'long', 'wavy', 'hime', 'twintails', 'ponytail', 'buns',
+  'braids', 'wild'
+] as const;
+export type AnimeHair = typeof ANIME_HAIR[number];
+
+export const ANIME_BANGS = ['full', 'swept', 'parted', 'spiky', 'eye', 'none'] as const;
+export type AnimeBangs = typeof ANIME_BANGS[number];
+
+export const ANIME_EYES = ['round', 'sharp', 'gentle', 'sparkle', 'sleepy', 'happy', 'wink'] as const;
+export type AnimeEyes = typeof ANIME_EYES[number];
+
+export const ANIME_MOUTHS = ['smile', 'grin', 'cat', 'line', 'dot', 'fang'] as const;
+export type AnimeMouth = typeof ANIME_MOUTHS[number];
+
+export const ANIME_EXTRAS = [
+  'ahoge', 'ribbon', 'bow', 'catears', 'headband', 'clip', 'flower', 'crown', 'witchhat', 'tophat', 'beret', 'cap',
+  'headphones', 'horns', 'halo'
+] as const;
+export type AnimeExtra = typeof ANIME_EXTRAS[number];
+
+/** The garments the character designer offers, in its order. */
+export const ANIME_OUTFITS = [
+  'sailor', 'gakuran', 'kimono', 'robe', 'armor', 'apron', 'idol', 'coat', 'dress', 'blouse', 'track', 'hoodie',
+  'tee', 'stripe_tee', 'sweater', 'sweater_v', 'cardigan', 'turtleneck', 'blazer_tee', 'suit', 'vest'
+] as const;
+
+/** What the legs wear under an outfit that is not one piece. */
+export const ANIME_LEGS = ['skirt', 'shorts', 'trousers'] as const;
+export type AnimeLegs = typeof ANIME_LEGS[number];
+
 export const HAIR_STYLES = [
   'styleShort', 'styleFloppy', 'styleFrame', 'styleBun', 'styleCurly', 'styleMessy',
   'styleRecede', 'styleSpiky', 'styleBald', 'styleLong', 'styleAfro', 'styleBuzz', 'styleMohawk'
@@ -64,14 +100,25 @@ export const GARMENTS_WOMEN = [
 export const CLOTHS = [
   'suit', 'dressshirt', 'polo', 'blouse', 'cardigan', 'sweater',
   'shirt_open', 'sweater_v', 'tee', 'hoodie', 'vest', 'blazer_tee', 'turtleneck',
-  'shirt_w', 'boatneck', 'dress', 'wrap', 'blazer_w', 'stripe_tee', 'cami'
+  'shirt_w', 'boatneck', 'dress', 'wrap', 'blazer_w', 'stripe_tee', 'cami',
+  'sailor', 'gakuran', 'kimono', 'track', 'robe', 'armor', 'apron', 'idol', 'coat'
 ] as const;
 export type Cloth = typeof CLOTHS[number];
 
+/** Outfits that reach the knees or lower in one piece: the legs option does
+ *  not apply to them. */
+export const ONE_PIECE: ReadonlySet<Cloth> = new Set<Cloth>(['dress', 'apron', 'idol', 'robe', 'kimono', 'wrap']);
+const SKIRT_BY_DEFAULT: ReadonlySet<Cloth> = new Set<Cloth>(['sailor', 'blouse', 'shirt_w', 'boatneck', 'blazer_w', 'cami', 'cardigan']);
+const SHORTS_BY_DEFAULT: ReadonlySet<Cloth> = new Set<Cloth>(['tee', 'stripe_tee', 'hoodie']);
+/** The legs an outfit comes with when the recipe does not say. */
+export function defaultLegs(cloth: Cloth): AnimeLegs {
+  return SKIRT_BY_DEFAULT.has(cloth) ? 'skirt' : SHORTS_BY_DEFAULT.has(cloth) ? 'shorts' : 'trousers';
+}
+
 /** Garments that take a tie colour. */
-export const HAS_TIE: ReadonlySet<Cloth> = new Set<Cloth>(['suit', 'dressshirt', 'vest']);
+export const HAS_TIE: ReadonlySet<Cloth> = new Set<Cloth>(['suit', 'dressshirt', 'vest', 'sailor', 'blouse', 'idol', 'coat', 'dress']);
 /** Garments with a second colour (trim, inner layer, stripes). */
-export const HAS_C2: ReadonlySet<Cloth> = new Set<Cloth>(['polo', 'cardigan', 'tee', 'blazer_tee', 'blazer_w', 'stripe_tee', 'sweater_v']);
+export const HAS_C2: ReadonlySet<Cloth> = new Set<Cloth>(['polo', 'cardigan', 'tee', 'blazer_tee', 'blazer_w', 'stripe_tee', 'sweater_v', 'sailor', 'kimono', 'track', 'robe', 'armor', 'idol', 'coat']);
 
 export interface HairArgs {
   part?: 'L' | 'R';
@@ -104,6 +151,20 @@ export interface AvatarRecipe {
   c2?: RGB;
   tie?: RGB;
   pants?: RGB;
+  /** Drawn in the anime look (chibiArt.ts). The seven fields below are read
+   *  only then; `hair` stays set so an older build still draws somebody. */
+  style?: 'anime';
+  ahair?: AnimeHair;
+  bangs?: AnimeBangs;
+  aeyes?: AnimeEyes;
+  amouth?: AnimeMouth;
+  extra?: AnimeExtra;
+  /** Accessory colour, and the hair ties of twin tails, a ponytail and braids. */
+  extrac?: RGB;
+  /** A second hair colour on the ends. */
+  tips?: RGB;
+  /** Skirt, shorts or trousers. Unset: what the outfit comes with. */
+  legs?: AnimeLegs;
   /** Legacy (pre editor): heavier build. Now `face: 'heavy'`. */
   heavy?: boolean;
   /** Legacy (pre editor): lashed eyes. Now `eyes: 'lashed'`. */
@@ -206,6 +267,17 @@ export function normalizeRecipe(input: unknown): AvatarRecipe | null {
   if (r.glasses === true) out.glasses = true;
   if (r.heavy === true) out.heavy = true;
   if (r.lashes === true) out.lashes = true;
+  if (r.style === 'anime') {
+    out.style = 'anime';
+    if (oneOf(ANIME_HAIR, r.ahair)) out.ahair = r.ahair;
+    if (oneOf(ANIME_BANGS, r.bangs)) out.bangs = r.bangs;
+    if (oneOf(ANIME_EYES, r.aeyes)) out.aeyes = r.aeyes;
+    if (oneOf(ANIME_MOUTHS, r.amouth)) out.amouth = r.amouth;
+    if (oneOf(ANIME_EXTRAS, r.extra)) out.extra = r.extra;
+    const extrac = rgbOf(r.extrac); if (extrac) out.extrac = extrac;
+    const tips = rgbOf(r.tips); if (tips) out.tips = tips;
+    if (oneOf(ANIME_LEGS, r.legs)) out.legs = r.legs;
+  }
   if (r.hairargs && typeof r.hairargs === 'object') {
     const a = r.hairargs as Record<string, unknown>;
     const ha: HairArgs = {};
@@ -230,7 +302,33 @@ export function migrateRecipe(r: AvatarRecipe): AvatarRecipe {
   if (!o.mouth) o.mouth = 'neutral';
   o.heavy = o.face === 'heavy';
   o.lashes = o.eyes === 'lashed';
+  if (o.style === 'anime') {
+    if (!o.ahair) o.ahair = 'short';
+    if (!o.bangs) o.bangs = 'swept';
+    if (!o.aeyes) o.aeyes = 'round';
+    if (!o.amouth) o.amouth = 'smile';
+  }
   return o;
+}
+
+/** The closest anime hair to each original style. */
+const HAIR_FROM_CLASSIC: Record<HairStyle, AnimeHair> = {
+  styleShort: 'short', styleFloppy: 'messy', styleFrame: 'long', styleBun: 'buns', styleCurly: 'bob',
+  styleMessy: 'wild', styleRecede: 'slick', styleSpiky: 'spiky', styleBald: 'buzz', styleLong: 'long',
+  styleAfro: 'wild', styleBuzz: 'buzz', styleMohawk: 'spiky'
+};
+/** Any recipe as an anime one, which is the only kind the painter draws. A
+ *  recipe written before the anime look keeps its skin, colours and outfit and
+ *  gets the nearest hair. Idempotent. */
+export function asAnime(r: AvatarRecipe): AvatarRecipe {
+  if (r.style === 'anime') return migrateRecipe(r);
+  return migrateRecipe({
+    ...r, style: 'anime', ahair: HAIR_FROM_CLASSIC[r.hair] ?? 'short',
+    bangs: r.hair === 'styleRecede' || r.hair === 'styleBald' ? 'none' : 'swept',
+    aeyes: r.eyes === 'happy' ? 'happy' : r.eyes === 'squint' ? 'sleepy' : r.lashes || r.eyes === 'lashed' ? 'gentle' : 'round',
+    amouth: r.mouth === 'grin' || r.mouth === 'open' ? 'grin' : r.mouth === 'smile' ? 'smile' : 'line',
+    eyec: r.eyec ?? [96, 62, 40]
+  });
 }
 
 /** A stable string for a recipe, used as a cache key by the painter. Two
@@ -243,7 +341,10 @@ export function recipeKey(r: AvatarRecipe): string {
   return [
     m.skin, m.face, m.eyes, c(m.eyec), m.brow, m.nose, m.mouth, c(m.mouthc), m.blush ? 1 : 0, m.facial ?? '', m.glasses ? 1 : 0,
     m.hair, c(m.hairc), a.part ?? '', a.recede ?? '', a.length ?? '', a.vol ?? '',
-    m.cloth, c(m.c1), c(m.c2), c(m.tie), c(m.pants)
+    m.cloth, c(m.c1), c(m.c2), c(m.tie), c(m.pants),
+    ...(m.style === 'anime'
+      ? ['anime', m.ahair, m.bangs, m.aeyes, m.amouth, m.extra ?? '', c(m.extrac), c(m.tips), m.legs ?? '']
+      : [])
   ].join('|');
 }
 
@@ -262,6 +363,24 @@ export const CLOTH_COLOURS: Record<string, RGB> = {
 export const TIE_COLOURS: RGB[] = [[170, 58, 58], [120, 130, 150], [120, 82, 46], [40, 40, 50], [60, 100, 160], [120, 78, 52], [200, 160, 60]];
 export const EYE_COLOURS: RGB[] = [[46, 38, 42], [60, 90, 140], [70, 110, 70], [110, 70, 40]];
 export const LIP_COLOURS: RGB[] = [[158, 86, 80], [190, 40, 60], [120, 60, 70]];
+
+/** The designer's swatches: the natural colours first, then the loud ones. */
+export const ANIME_HAIR_COLOURS: RGB[] = [
+  [28, 24, 34], [66, 46, 36], [120, 76, 42], [176, 104, 52], [226, 180, 96], [244, 226, 170], [236, 236, 240], [168, 174, 190],
+  [222, 68, 72], [244, 132, 64], [250, 150, 190], [214, 92, 160], [150, 104, 214], [84, 104, 214], [86, 178, 232], [72, 196, 172],
+  [112, 196, 104], [58, 62, 110]
+];
+export const ANIME_EYE_COLOURS: RGB[] = [
+  [96, 62, 40], [58, 112, 200], [62, 168, 190], [70, 160, 96], [214, 164, 46], [220, 74, 84], [226, 104, 168], [140, 92, 206],
+  [70, 74, 92]
+];
+export const ANIME_CLOTH_COLOURS: RGB[] = [
+  [246, 244, 240], [40, 42, 56], [48, 62, 112], [74, 122, 200], [110, 190, 226], [62, 150, 140], [92, 168, 96], [226, 196, 74],
+  [240, 148, 62], [214, 70, 70], [236, 120, 160], [246, 190, 206], [150, 100, 200], [122, 60, 74], [130, 96, 68], [150, 156, 170]
+];
+export const ANIME_ACCENT_COLOURS: RGB[] = [
+  [224, 60, 70], [246, 150, 190], [250, 214, 80], [246, 244, 240], [70, 120, 214], [104, 200, 190], [150, 100, 200], [40, 42, 56]
+];
 
 export function rgbToHex(c: RGB): string {
   return '#' + c.map((n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0')).join('');
@@ -321,12 +440,79 @@ export function randomRecipe(seed: number, group?: Wardrobe): AvatarRecipe {
   return migrateRecipe(o);
 }
 
-/** The presets the kit ships with: twelve from each wardrobe, interleaved.
- *  Seeds, not objects, so the table cannot drift from the generator. */
-export const PRESET_SEED_BASE = 1000;
-export const PRESET_COUNT = 24;
-export function presetRecipe(n: number): AvatarRecipe {
-  const i = Math.max(0, Math.min(PRESET_COUNT - 1, Math.floor(n)));
-  return randomRecipe(PRESET_SEED_BASE + i, i % 2 === 0 ? 'men' : 'women');
+/** A complete anime recipe from a seed: what the designer's dice roll. Same
+ *  seed, same character. */
+export function randomAnimeRecipe(seed: number): AvatarRecipe {
+  const r = rng(seed);
+  const cloth = pick(r, ANIME_OUTFITS);
+  const o: AvatarRecipe = {
+    style: 'anime',
+    skin: pick(r, ['pale', 'pale', 'light', 'light', 'light', 'tan', 'brown', 'dark', 'deep'] as const),
+    hair: 'styleShort',
+    hairc: pick(r, ANIME_HAIR_COLOURS),
+    ahair: pick(r, ANIME_HAIR.filter((h) => h !== 'buzz')),
+    bangs: pick(r, ANIME_BANGS),
+    aeyes: pick(r, ANIME_EYES),
+    eyec: pick(r, ANIME_EYE_COLOURS),
+    amouth: pick(r, ANIME_MOUTHS),
+    cloth,
+    c1: pick(r, ANIME_CLOTH_COLOURS),
+    blush: r() < 0.6,
+    glasses: r() < 0.12
+  };
+  if (HAS_C2.has(cloth)) o.c2 = pick(r, ANIME_CLOTH_COLOURS);
+  if (HAS_TIE.has(cloth)) o.tie = pick(r, ANIME_ACCENT_COLOURS);
+  if (r() < 0.6) o.extra = pick(r, ANIME_EXTRAS);
+  o.extrac = pick(r, ANIME_ACCENT_COLOURS);
+  if (r() < 0.2) o.tips = pick(r, ANIME_HAIR_COLOURS);
+  if (r() < 0.5) o.pants = pick(r, ANIME_CLOTH_COLOURS);
+  if (!ONE_PIECE.has(cloth)) o.legs = pick(r, ANIME_LEGS);
+  return migrateRecipe(o);
 }
 
+// ─── the archetypes ─────────────────────────────────────────────────────────
+// The presets: twenty four original characters, each a name, a theme and a
+// recipe. An agent wears one as `preset:<n>`, where n is its place in this
+// table, so the ORDER is storage: add new ones at the end.
+export interface Archetype {
+  name: string;
+  theme: string;
+  /** The colour of its label, and of the glow behind it in the gallery. */
+  accent: RGB;
+  recipe: AvatarRecipe;
+}
+const A = (name: string, theme: string, accent: RGB, recipe: Omit<AvatarRecipe, 'style' | 'hair'>): Archetype =>
+  ({ name, theme, accent, recipe: migrateRecipe({ style: 'anime', hair: 'styleShort', ...recipe }) });
+const WHITE: RGB = [246, 244, 240], INK: RGB = [40, 42, 56], NAVY: RGB = [48, 62, 112], GOLD: RGB = [250, 214, 80];
+export const ARCHETYPES: readonly Archetype[] = [
+  A('Hana', 'Clover Garden', [124, 204, 120], { skin: 'light', hairc: [112, 196, 104], ahair: 'bob', bangs: 'full', aeyes: 'round', eyec: [70, 160, 96], amouth: 'smile', blush: true, cloth: 'apron', c1: [92, 168, 96], extra: 'flower', extrac: [250, 150, 190] }),
+  A('Ren', 'Rooftop Ace', [120, 150, 236], { skin: 'light', hairc: [28, 24, 34], ahair: 'messy', bangs: 'swept', aeyes: 'sharp', eyec: [70, 74, 92], amouth: 'line', cloth: 'gakuran', c1: [40, 42, 56], legs: 'trousers' }),
+  A('Sora', 'Sky Courier', [110, 196, 240], { skin: 'tan', hairc: [86, 178, 232], ahair: 'twintails', bangs: 'swept', aeyes: 'sparkle', eyec: [58, 112, 200], amouth: 'grin', blush: true, cloth: 'track', c1: WHITE, c2: [74, 122, 200], legs: 'shorts', pants: NAVY, extra: 'cap', extrac: [74, 122, 200] }),
+  A('Kai', 'Wave Rider', [94, 214, 200], { skin: 'tan', hairc: [62, 168, 190], ahair: 'spiky', bangs: 'spiky', aeyes: 'round', eyec: [62, 168, 190], amouth: 'fang', cloth: 'tee', c1: WHITE, c2: [240, 148, 62], legs: 'shorts', pants: [74, 122, 200] }),
+  A('Mei', 'Tea House', [240, 140, 150], { skin: 'pale', hairc: [58, 34, 40], ahair: 'buns', bangs: 'full', aeyes: 'gentle', eyec: [220, 74, 84], amouth: 'smile', blush: true, cloth: 'kimono', c1: [214, 70, 70], c2: [250, 214, 80], extra: 'flower', extrac: WHITE }),
+  A('Leo', 'Sun Knight', [250, 206, 96], { skin: 'light', hairc: [244, 208, 110], ahair: 'short', bangs: 'parted', aeyes: 'round', eyec: [58, 112, 200], amouth: 'smile', cloth: 'armor', c1: [206, 212, 226], c2: [214, 70, 70], extra: 'crown', extrac: GOLD }),
+  A('Nova', 'Starlight Idol', [250, 150, 204], { skin: 'pale', hairc: [250, 150, 190], tips: [86, 178, 232], ahair: 'long', bangs: 'parted', aeyes: 'sparkle', eyec: [226, 104, 168], amouth: 'grin', blush: true, cloth: 'idol', c1: [246, 190, 206], c2: [110, 190, 226], tie: GOLD, extra: 'bow', extrac: [110, 190, 226] }),
+  A('Ash', 'Cinder Mage', [240, 130, 84], { skin: 'pale', hairc: [168, 174, 190], ahair: 'messy', bangs: 'eye', aeyes: 'sleepy', eyec: [240, 132, 64], amouth: 'line', cloth: 'robe', c1: [72, 44, 66], c2: [240, 148, 62], extra: 'ahoge' }),
+  A('Vesper', 'Dusk Witch', [178, 132, 240], { skin: 'light', hairc: [150, 104, 214], ahair: 'wavy', bangs: 'swept', aeyes: 'gentle', eyec: [214, 164, 46], amouth: 'cat', blush: true, cloth: 'robe', c1: [58, 46, 96], c2: [226, 196, 74], extra: 'witchhat', extrac: [58, 46, 96] }),
+  A('Theo', 'Brass Clockwork', [214, 164, 96], { skin: 'light', hairc: [120, 76, 42], ahair: 'slick', bangs: 'none', aeyes: 'gentle', eyec: [96, 62, 40], amouth: 'smile', glasses: true, cloth: 'vest', c1: [122, 78, 52], tie: [214, 164, 46], legs: 'trousers', pants: INK, extra: 'tophat', extrac: [70, 52, 48] }),
+  A('Juno', 'Iron Rose', [236, 104, 120], { skin: 'brown', hairc: [222, 68, 72], ahair: 'ponytail', bangs: 'spiky', aeyes: 'sharp', eyec: [214, 164, 46], amouth: 'smile', cloth: 'armor', c1: [150, 156, 170], c2: [122, 60, 74], extra: 'headband', extrac: [224, 60, 70] }),
+  A('Jet', 'Night Courier', [150, 160, 190], { skin: 'brown', hairc: [28, 24, 34], tips: [222, 68, 72], ahair: 'spiky', bangs: 'swept', aeyes: 'sharp', eyec: [220, 74, 84], amouth: 'line', cloth: 'track', c1: INK, c2: [222, 68, 72], legs: 'trousers', pants: INK, extra: 'headphones', extrac: [224, 60, 70] }),
+  A('Pixel', 'Late Build', [104, 214, 190], { skin: 'light', hairc: [72, 196, 172], ahair: 'bob', bangs: 'eye', aeyes: 'sleepy', eyec: [140, 92, 206], amouth: 'dot', glasses: true, cloth: 'hoodie', c1: [58, 62, 110], legs: 'shorts', pants: INK, extra: 'headphones', extrac: [104, 200, 190] }),
+  A('Haru', 'Spring Term', [150, 196, 120], { skin: 'light', hairc: [176, 104, 52], ahair: 'short', bangs: 'swept', aeyes: 'gentle', eyec: [70, 160, 96], amouth: 'smile', glasses: true, cloth: 'sweater_v', c1: [226, 196, 74], c2: WHITE, legs: 'trousers', pants: [130, 96, 68] }),
+  A('Marin', 'Harbour Bell', [116, 150, 236], { skin: 'light', hairc: [58, 62, 110], ahair: 'hime', bangs: 'full', aeyes: 'round', eyec: [58, 112, 200], amouth: 'smile', blush: true, cloth: 'sailor', c1: WHITE, c2: NAVY, tie: [224, 60, 70], legs: 'skirt', extra: 'beret', extrac: NAVY }),
+  A('Sen', 'Autumn Blade', [230, 120, 70], { skin: 'light', hairc: [66, 46, 36], ahair: 'ponytail', bangs: 'parted', aeyes: 'sharp', eyec: [240, 132, 64], amouth: 'line', cloth: 'kimono', c1: [48, 62, 112], c2: [214, 70, 70], extrac: [214, 70, 70] }),
+  A('Coco', 'First Batch', [244, 190, 120], { skin: 'tan', hairc: [226, 180, 96], ahair: 'braids', bangs: 'full', aeyes: 'happy', eyec: [96, 62, 40], amouth: 'grin', blush: true, cloth: 'apron', c1: [130, 96, 68], extra: 'headband', extrac: WHITE }),
+  A('Milo', 'Honey Toast', [246, 170, 90], { skin: 'light', hairc: [244, 132, 64], ahair: 'messy', bangs: 'full', aeyes: 'happy', eyec: [96, 62, 40], amouth: 'grin', blush: true, cloth: 'stripe_tee', c1: WHITE, c2: [240, 148, 62], legs: 'shorts', pants: [130, 96, 68], extra: 'beret', extrac: [122, 60, 74] }),
+  A('Yuki', 'First Snow', [170, 210, 250], { skin: 'pale', hairc: [236, 236, 240], ahair: 'long', bangs: 'full', aeyes: 'gentle', eyec: [58, 112, 200], amouth: 'smile', blush: true, cloth: 'coat', c1: [110, 190, 226], c2: WHITE, tie: WHITE, legs: 'skirt', pants: WHITE, extra: 'ribbon', extrac: [70, 120, 214] }),
+  A('Zed', 'Neon Proxy', [150, 236, 110], { skin: 'pale', hairc: [112, 196, 104], ahair: 'spiky', bangs: 'eye', aeyes: 'sleepy', eyec: [112, 196, 104], amouth: 'fang', cloth: 'hoodie', c1: INK, legs: 'trousers', pants: [58, 62, 110], extra: 'headphones', extrac: [150, 236, 110] }),
+  A('Ember', 'Dragon Forge', [250, 120, 70], { skin: 'dark', hairc: [244, 132, 64], tips: [250, 214, 80], ahair: 'wild', bangs: 'spiky', aeyes: 'sharp', eyec: [214, 164, 46], amouth: 'fang', cloth: 'armor', c1: [90, 70, 76], c2: [214, 70, 70], extra: 'horns', extrac: [246, 226, 190] }),
+  A('Noel', 'Winter Choir', [226, 214, 250], { skin: 'pale', hairc: [244, 226, 170], ahair: 'short', bangs: 'full', aeyes: 'gentle', eyec: [140, 92, 206], amouth: 'smile', blush: true, cloth: 'coat', c1: WHITE, c2: [150, 100, 200], tie: [150, 100, 200], legs: 'trousers', pants: [58, 62, 110], extra: 'halo', extrac: GOLD }),
+  A('Tama', 'Alley Cat', [250, 170, 190], { skin: 'light', hairc: [40, 36, 48], ahair: 'short', bangs: 'spiky', aeyes: 'wink', eyec: [214, 164, 46], amouth: 'cat', blush: true, cloth: 'hoodie', c1: [236, 120, 160], legs: 'skirt', pants: INK, extra: 'catears', extrac: [250, 150, 190] }),
+  A('Rook', 'Stone Guard', [170, 176, 190], { skin: 'deep', hairc: [40, 36, 48], ahair: 'buzz', bangs: 'none', aeyes: 'sharp', eyec: [70, 74, 92], amouth: 'line', cloth: 'turtleneck', c1: [62, 150, 140], legs: 'trousers', pants: INK })
+];
+
+export const PRESET_COUNT = ARCHETYPES.length;
+const presetAt = (n: number): Archetype => ARCHETYPES[Math.max(0, Math.min(PRESET_COUNT - 1, Math.floor(n)))];
+/** The archetype an agent wears as `preset:<n>`. */
+export function presetArchetype(n: number): Archetype { return presetAt(n); }
+export function presetRecipe(n: number): AvatarRecipe { return presetAt(n).recipe; }

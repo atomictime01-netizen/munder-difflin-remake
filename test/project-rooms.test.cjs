@@ -84,3 +84,28 @@ test('projectNameOf trims and treats the hive placeholder as none', () => {
   assert.equal(projectNameOf({ project: 'HIVE' }), null);
   assert.equal(projectNameOf({}), null);
 });
+
+test("the strip's tabs: one per project, the Lobby last, and the boss under every one", () => {
+  const { stripRoomOf, projectTabs, showsUnderTab, LOBBY_KEY } = loadTs('src/shared/projectRooms.ts');
+  const roster = [
+    { id: 'god', name: 'Tom Boss', isGod: true, project: 'hive' },
+    { id: 'a', name: 'Pam', project: 'sonora-root' },
+    { id: 'b', name: 'Kelly', project: 'ReviveSSF2' },
+    { id: 'c', name: 'Jim', project: 'revivessf2' },
+    { id: 'd', name: 'Temp', project: '' },
+    { id: 'e', name: 'Prep', isAssistant: true, project: 'sonora-root' }
+  ];
+  const rooms = roster.map(stripRoomOf);
+  assert.deepEqual(rooms, ['', 'sonora-root', 'ReviveSSF2', 'revivessf2', LOBBY_KEY, '']);
+  assert.deepEqual(projectTabs(rooms), [
+    { key: 'revivessf2', label: 'ReviveSSF2', lobby: false, count: 2 },
+    { key: 'sonora-root', label: 'sonora-root', lobby: false, count: 1 },
+    { key: LOBBY_KEY, label: '', lobby: true, count: 1 }
+  ]);
+  const under = (tab) => roster.filter((_, i) => showsUnderTab(rooms[i], tab)).map((a) => a.id);
+  assert.deepEqual(under(''), ['god', 'a', 'b', 'c', 'd', 'e']);
+  assert.deepEqual(under('revivessf2'), ['god', 'b', 'c', 'e']);
+  assert.deepEqual(under('sonora-root'), ['god', 'a', 'e']);
+  assert.deepEqual(under(LOBBY_KEY), ['god', 'd', 'e']);
+  assert.deepEqual(projectTabs(['', '']), []);
+});

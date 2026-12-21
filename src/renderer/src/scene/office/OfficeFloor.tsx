@@ -1568,11 +1568,17 @@ export function OfficeFloor() {
         }
       };
 
+      // The look an agent wears on the floor: its own character when the
+      // roster or the painter knows it, the theme's default otherwise.
+      const floorLookFor = (agent: Agent): string =>
+        theme.cast.byName[agent.character] || castMemberFor(agent.character)
+          ? agent.character : theme.cast.defaultCharacter;
+
       const addCharacter = async (agent: Agent) => {
         // A custom avatar or a preset is not in the theme's roster; castMemberFor
         // gives it the same shape, and the painter draws it from its recipe.
         const custom = theme.cast.byName[agent.character] ? undefined : castMemberFor(agent.character);
-        const charName = theme.cast.byName[agent.character] || custom ? agent.character : theme.cast.defaultCharacter;
+        const charName = floorLookFor(agent);
         const member = theme.cast.byName[charName] ?? custom ?? theme.cast.byName[theme.cast.defaultCharacter];
         const frames = await theme.cast.getFrames(charName);
         // Bail if the agent was removed (or scene torn down) while loading.
@@ -1809,6 +1815,17 @@ export function OfficeFloor() {
           }
           else {
             rt.character.setName(agent.name);
+            // A new look (picked in the editor, or made in the designer) is a
+            // change of frames where the figure stands, not a walk back in.
+            const look = floorLookFor(agent);
+            if (look !== rt.charName) {
+              rt.charName = look;
+              void theme.cast.getFrames(look).then((frames) => {
+                if (mountIdRef.current !== mountId || runtimes.get(agent.id) !== rt || rt.charName !== look) return;
+                rt.character.setFrames(frames);
+                drawOnceWhilePaused(app.ticker, pausedRef.current);
+              }).catch((err) => console.warn('[office] new look failed', err));
+            }
             const seatIndex = seatFor(agent);
             if (seatIndex !== rt.seatIndex) moveSeat(rt, seatIndex);
             applyState(agent, rt);

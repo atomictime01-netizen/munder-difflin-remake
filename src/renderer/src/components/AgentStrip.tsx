@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useTranslation } from 'react-i18next';
 import { AgentCard } from './AgentCard';
@@ -14,6 +14,15 @@ import type { HiveTask } from './TasksKanban';
 import { type HarnessConfig } from '@/store/config';
 import { useRestoreTeam } from '@/hooks/useRestoreTeam';
 import { useRtl } from '@/i18n/useDirection';
+import { projectTabs, showsUnderTab, stripRoomOf } from '@shared/projectRooms';
+
+/** Which project tab the strip was last left on, on this computer. */
+const STRIP_TAB_KEY = 'md.stripProject';
+/** The row of project tabs above the cards. */
+const TABS_H = 24;
+function readStripTab(): string {
+  try { return localStorage.getItem(STRIP_TAB_KEY) ?? ''; } catch { return ''; }
+}
 
 export interface AgentStripProps {
   /** Needed to rebuild a spawn command when a restorable agent predates the
@@ -28,6 +37,20 @@ export function AgentStrip({ config }: AgentStripProps) {
   // is added, removed or reordered, and for nothing else, so the pty parser's
   // per chunk writes never render the strip.
   const ids = useStore(useShallow((s) => s.agents.map((a) => a.id)));
+  // What each card is filed under, in the same order as `ids`: strings, so
+  // the shallow compare holds until an agent joins, leaves or changes project.
+  const rooms = useStore(useShallow((s) => s.agents.map(stripRoomOf)));
+  const tabs = useMemo(() => projectTabs(rooms), [rooms]);
+  const [tabChoice, setTabChoice] = useState<string>(readStripTab);
+  // A tab whose project has emptied out is no longer offered: show everyone.
+  const tab = tabs.some((x) => x.key === tabChoice) ? tabChoice : '';
+  const chooseTab = (key: string): void => {
+    setTabChoice(key);
+    try { localStorage.setItem(STRIP_TAB_KEY, key); } catch { /* private mode */ }
+  };
+  // One project and no Lobby leaves nothing to filter by.
+  const showTabs = tabs.length > 1;
+  const shownIds = showTabs && tab ? ids.filter((_, i) => showsUnderTab(rooms[i] ?? '', tab)) : ids;
   const restorableAgents = useStore(s => s.restorableAgents);
   const selectedId = useStore(s => s.selectedId);
   const setAddAgentOpen = useStore(s => s.setAddAgentOpen);
@@ -96,26 +119,67 @@ export function AgentStrip({ config }: AgentStripProps) {
   const { tasks } = useTaskLedger(5000);
 
   return (
+    <div data-agent-strip-dock style={{
+      display: 'flex', flexDirection: 'column', flexShrink: 0,
+      borderTop: '1px solid var(--cth-ink-300)',
+      background: 'var(--cth-cream-200)'
+    }}>
+    {/* Project tabs, top left: All, one per project, then the Lobby. The boss
+        is filed under no project, so its card stays under every tab. They do
+        not scroll with the cards. */}
+    {showTabs && (
+      <div
+        role="tablist"
+        aria-label={t('agentStrip.projectTabs')}
+        data-agent-strip-tabs
+        style={{ display: 'flex', alignItems: 'flex-end', gap: 4, height: TABS_H, padding: '0 16px', overflow: 'hidden' }}
+      >
+        {[{ key: '', label: t('agentStrip.allProjects'), count: rooms.filter(Boolean).length }, ...tabs.map((x) => ({
+          key: x.key, label: x.lobby ? t('projectMap.lobby') : x.label, count: x.count
+        }))].map((x) => {
+          const on = tab === x.key;
+          return (
+            <button
+              key={x.key || '__all__'}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              onClick={() => chooseTab(x.key)}
+              title={x.label}
+              style={{
+                height: 20, padding: '0 8px', border: 'none', cursor: 'pointer', flexShrink: 1, minWidth: 0,
+                display: 'inline-flex', alignItems: 'center', gap: 6,
+                background: on ? 'var(--cth-ink-900)' : 'var(--cth-paper-100)',
+                color: on ? 'var(--cth-cream-50)' : 'var(--cth-ink-700)',
+                boxShadow: on ? 'none' : 'inset 0 0 0 1px var(--cth-ink-300)',
+                fontFamily: 'var(--cth-font-ui)', fontSize: 12, lineHeight: '16px', fontWeight: on ? 600 : 400
+              }}
+            >
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.label}</span>
+              <span style={{ fontFamily: 'var(--cth-font-mono)', fontSize: 11, opacity: 0.7 }}>{x.count}</span>
+            </button>
+          );
+        })}
+      </div>
+    )}
     <div data-agent-strip style={{
       display: 'flex',
       gap: 12,
-      padding: '14px 16px',
+      padding: showTabs ? '8px 16px 14px' : '14px 16px',
       overflowX: 'auto',
       overflowY: 'hidden',
-      borderTop: '1px solid var(--cth-ink-300)',
-      background: 'var(--cth-cream-200)',
       // Tall enough for the god card to stand proud of the row (it's taller and
       // rides a drop shadow) plus the hover-lift on every card, without clipping.
       // 0.5.3: the card is 92 tall (Pam's Classic cards), the dock 124.
-      height: CARD_H + 32,
-      minHeight: CARD_H + 32,
+      height: CARD_H + (showTabs ? 26 : 32),
+      minHeight: CARD_H + (showTabs ? 26 : 32),
       alignItems: 'center'
     }}>
       {/* One memoised entry per agent (0.5.3, Pam's audit): the entry reads
           its own record, so a pty chunk on one agent renders that card and
           no other, and the strip itself, which lists ids only, does not
           render at all. test/v053-sidebar-row-renders counts it. */}
-      {ids.map((id) => (
+      {shownIds.map((id) => (
         <StripEntry
           key={id} id={id}
           selected={id === selectedId}
@@ -237,6 +301,7 @@ export function AgentStrip({ config }: AgentStripProps) {
           </div>
         </>
       )}
+    </div>
     </div>
   );
 }

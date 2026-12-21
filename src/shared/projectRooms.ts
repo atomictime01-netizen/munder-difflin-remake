@@ -95,3 +95,48 @@ export function buildProjectMap<T extends RoomAgentInput>(agents: readonly T[]):
   if (lobby.agents.length > 0) rooms.push(lobby);
   return { boss, assistants, rooms, projectCount };
 }
+
+// ─── the agent strip's project tabs ─────────────────────────────────────────
+
+/** What the strip files an agent's card under: '' for the boss and the boss's
+ *  assistants, whose cards are shown under every tab; LOBBY_KEY for an agent
+ *  with no project; else the project's name as the agent has it. */
+export function stripRoomOf(agent: Pick<RoomAgentInput, 'project' | 'isGod' | 'isAssistant'>): string {
+  if (agent.isGod || agent.isAssistant) return '';
+  return projectNameOf(agent) ?? LOBBY_KEY;
+}
+
+export interface ProjectTab {
+  /** The project name in lower case, or LOBBY_KEY. */
+  key: string;
+  /** The project name as shown, or '' for the Lobby. */
+  label: string;
+  lobby: boolean;
+  /** Agents in it, the boss not counted. */
+  count: number;
+}
+
+/** The tabs for a roster, from each card's `stripRoomOf`: one per project by
+ *  name, then the Lobby if anyone is in it. Same order as the map's rooms. */
+export function projectTabs(rooms: readonly string[]): ProjectTab[] {
+  const byKey = new Map<string, ProjectTab>();
+  let lobby = 0;
+  for (const room of rooms) {
+    if (!room) continue;
+    if (room === LOBBY_KEY) { lobby++; continue; }
+    const key = room.toLowerCase();
+    const tab = byKey.get(key);
+    if (tab) tab.count++;
+    else byKey.set(key, { key, label: room, lobby: false, count: 1 });
+  }
+  const tabs = [...byKey.values()].sort((a, b) =>
+    a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: 'base' }));
+  if (lobby > 0) tabs.push({ key: LOBBY_KEY, label: '', lobby: true, count: lobby });
+  return tabs;
+}
+
+/** Whether a card filed under `room` shows under the tab `tabKey` ('' is All). */
+export function showsUnderTab(room: string, tabKey: string): boolean {
+  if (!tabKey || !room) return true;
+  return (room === LOBBY_KEY ? LOBBY_KEY : room.toLowerCase()) === tabKey;
+}
