@@ -2437,5 +2437,20 @@
   "usageNotice": {
     "telemetryOff": "Se detuvo porque su conteo de tokens está desactivado. Quita CLAUDE_CODE_ENABLE_TELEMETRY y cualquier ajuste OTEL_ del bloque env de ~/.claude/settings.json y del comando que lo inicia, y vuelve a iniciarlo. Si tu organización gestiona tus ajustes de Claude Code, pregunta a tu administrador.",
     "engineNotCounted": "En el plan gratuito este motor todavía no puede iniciarse, porque la app no puede contar sus tokens. Claude, Codex, Antigravity, Grok, Qwen y Crush funcionan, y Pro o Max desbloquea todos los motores."
+  },
+  "projectMap": {
+    "viewMap": "Mapa",
+    "viewOffice": "Oficina",
+    "viewSwitch": "Vista principal",
+    "boss": "Jefe",
+    "inChargeOf_one": "A cargo de {{count}} proyecto",
+    "inChargeOf_other": "A cargo de {{count}} proyectos",
+    "agentCount_one": "{{count}} agente",
+    "agentCount_other": "{{count}} agentes",
+    "lobby": "Vestíbulo",
+    "lobbyHint": "Sin proyecto todavía",
+    "assistant": "asistente",
+    "noBoss": "El jefe aún no ha llegado.",
+    "noRooms": "Aún no hay proyectos. Cuando el jefe contrate a un agente en una carpeta de proyecto, aquí aparecerá una sala para ese proyecto."
   }
 }

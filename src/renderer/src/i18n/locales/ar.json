@@ -2437,5 +2437,20 @@
   "usageNotice": {
     "telemetryOff": "تم إيقافه لأن عدّ الرموز الخاص به متوقف. احذف CLAUDE_CODE_ENABLE_TELEMETRY وأي إعدادات OTEL_ من قسم env في ‎~/.claude/settings.json ومن الأمر الذي يشغّله، ثم شغّله مرة أخرى. إذا كانت مؤسستك تدير إعدادات Claude Code لديك، فاسأل المسؤول.",
     "engineNotCounted": "في الخطة المجانية لا يمكن تشغيل هذا المحرك بعد، لأن التطبيق لا يستطيع عدّ رموزه. تعمل Claude وCodex وAntigravity وGrok وQwen وCrush، وتفتح Pro أو Max كل المحركات."
+  },
+  "projectMap": {
+    "viewMap": "الخريطة",
+    "viewOffice": "المكتب",
+    "viewSwitch": "العرض الرئيسي",
+    "boss": "المدير",
+    "inChargeOf_one": "مسؤول عن {{count}} مشروع",
+    "inChargeOf_other": "مسؤول عن {{count}} مشاريع",
+    "agentCount_one": "{{count}} وكيل",
+    "agentCount_other": "{{count}} وكلاء",
+    "lobby": "الردهة",
+    "lobbyHint": "لا مشروع بعد",
+    "assistant": "مساعد",
+    "noBoss": "لم يصل المدير بعد.",
+    "noRooms": "لا توجد مشاريع بعد. عندما يعيّن المدير وكيلًا في مجلد مشروع، تظهر هنا غرفة لذلك المشروع."
   }
 }

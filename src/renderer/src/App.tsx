@@ -13,6 +13,7 @@ import { MemoryPanel } from '@/components/MemoryPanel';
 import { AgentDetailPanel } from '@/components/AgentDetailPanel';
 import { CommandCenterPanel } from '@/components/CommandCenterPanel';
 import { AgentStrip } from '@/components/AgentStrip';
+import { ProjectMap } from '@/components/ProjectMap';
 import { AddAgentModal } from '@/components/AddAgentModal';
 import { MichaelBooting } from '@/components/MichaelBooting';
 import { OnboardingWizard } from '@/components/OnboardingWizard';
@@ -54,6 +55,53 @@ import { WindowMenuButton } from '@/components/WindowMenuButton';
 const OfficeFloor = lazy(async () => ({
   default: (await import('@/scene/office/OfficeFloor')).OfficeFloor
 }));
+
+/* The main view: the project map (boss, then a room per project) or the pixel
+   office. The map draws over the floor rather than replacing it, so the floor
+   and everything that listens to it stay mounted either way. The choice is
+   remembered on this computer; the map is the default. */
+type MainView = 'map' | 'office';
+const MAIN_VIEW_KEY = 'md.mainView';
+function readMainView(): MainView {
+  try { return localStorage.getItem(MAIN_VIEW_KEY) === 'office' ? 'office' : 'map'; } catch { return 'map'; }
+}
+
+function MainViewSwitch({ view, onChange }: { view: MainView; onChange: (v: MainView) => void }) {
+  const { t } = useTranslation();
+  const options: { key: MainView; label: string }[] = [
+    { key: 'map', label: t('projectMap.viewMap', { defaultValue: 'Map' }) },
+    { key: 'office', label: t('projectMap.viewOffice', { defaultValue: 'Office' }) }
+  ];
+  return (
+    <div
+      role="radiogroup"
+      aria-label={t('projectMap.viewSwitch', { defaultValue: 'Main view' })}
+      className="cth-titlebar-nodrag"
+      style={{ display: 'inline-flex', boxShadow: 'inset 0 0 0 1px var(--cth-ink-300)', background: 'var(--cth-paper-100)' }}
+    >
+      {options.map((o) => {
+        const on = view === o.key;
+        return (
+          <button
+            key={o.key}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => onChange(o.key)}
+            style={{
+              height: 28, padding: '0 12px', border: 'none', cursor: 'pointer',
+              background: on ? 'var(--cth-ink-900)' : 'transparent',
+              color: on ? 'var(--cth-cream-50)' : 'var(--cth-ink-700)',
+              fontFamily: 'var(--cth-font-ui)', fontSize: 13, fontWeight: on ? 600 : 400
+            }}
+          >
+            {o.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 /** Restored agents come back marked with this action until their session
  *  answers (store.ts); the boot overlay counts them. */
@@ -172,6 +220,11 @@ export function App() {
   const sidebarWidth = useStore(s => s.sidebarWidth);
   const setSidebarWidth = useStore(s => s.setSidebarWidth);
   const ideOpen = useStore(s => s.ideOpen);
+  const [mainView, setMainViewState] = useState<MainView>(readMainView);
+  const setMainView = (v: MainView) => {
+    setMainViewState(v);
+    try { localStorage.setItem(MAIN_VIEW_KEY, v); } catch { /* private storage: the choice lasts this session */ }
+  };
 
   const [config, setConfig] = useState<HarnessConfig | null>(null);
   // Whether the user has passed the launch-time hive picker this session. Starts
@@ -457,6 +510,7 @@ export function App() {
         }}>
           {config.autoMode ? 'auto mode on' : 'auto mode off'}
         </span>
+        <MainViewSwitch view={mainView} onChange={setMainView} />
         {/* Usage limits: 28 px to match the buttons beside it. It takes the
             right hand push. */}
         <LimitsChip />
@@ -513,6 +567,7 @@ export function App() {
           <Suspense fallback={<div style={{ width: '100%', height: '100%', background: 'var(--cth-cream-50)' }} />}>
             <OfficeFloor />
           </Suspense>
+          {mainView === 'map' && <ProjectMap />}
           <MemoryPanel />
           {agentCount === 0 && godStatus === 'booting' && <MichaelBooting />}
           {agentCount === 0 && godStatus !== 'booting' && (

@@ -2437,5 +2437,20 @@
   "usageNotice": {
     "telemetryOff": "토큰 집계가 꺼져 있어 중지되었습니다. ~/.claude/settings.json의 env 블록과 이를 시작하는 명령에서 CLAUDE_CODE_ENABLE_TELEMETRY와 모든 OTEL_ 설정을 지운 뒤 다시 시작하세요. 조직에서 Claude Code 설정을 관리한다면 관리자에게 문의하세요.",
     "engineNotCounted": "무료 플랜에서는 앱이 이 엔진의 토큰을 집계할 수 없어 아직 시작할 수 없습니다. Claude, Codex, Antigravity, Grok, Qwen, Crush는 사용할 수 있으며, Pro 또는 Max에서는 모든 엔진을 사용할 수 있습니다."
+  },
+  "projectMap": {
+    "viewMap": "지도",
+    "viewOffice": "사무실",
+    "viewSwitch": "기본 보기",
+    "boss": "보스",
+    "inChargeOf_one": "프로젝트 {{count}}개 담당",
+    "inChargeOf_other": "프로젝트 {{count}}개 담당",
+    "agentCount_one": "에이전트 {{count}}명",
+    "agentCount_other": "에이전트 {{count}}명",
+    "lobby": "로비",
+    "lobbyHint": "아직 프로젝트 없음",
+    "assistant": "어시스턴트",
+    "noBoss": "보스가 아직 오지 않았습니다.",
+    "noRooms": "아직 프로젝트가 없습니다. 보스가 프로젝트 폴더에 에이전트를 고용하면 그 프로젝트의 방이 여기에 나타납니다."
   }
 }

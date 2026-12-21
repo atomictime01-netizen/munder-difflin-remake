@@ -2437,5 +2437,20 @@
   "usageNotice": {
     "telemetryOff": "Token sayımı kapalı olduğu için durduruldu. ~/.claude/settings.json dosyasındaki env bloğundan ve onu başlatan komuttan CLAUDE_CODE_ENABLE_TELEMETRY ve tüm OTEL_ ayarlarını kaldır, sonra yeniden başlat. Claude Code ayarlarını kuruluşun yönetiyorsa yöneticine sor.",
     "engineNotCounted": "Ücretsiz planda bu motor henüz başlayamaz, çünkü uygulama tokenlarını sayamıyor. Claude, Codex, Antigravity, Grok, Qwen ve Crush çalışır; Pro veya Max tüm motorların kilidini açar."
+  },
+  "projectMap": {
+    "viewMap": "Harita",
+    "viewOffice": "Ofis",
+    "viewSwitch": "Ana görünüm",
+    "boss": "Patron",
+    "inChargeOf_one": "{{count}} projeden sorumlu",
+    "inChargeOf_other": "{{count}} projeden sorumlu",
+    "agentCount_one": "{{count}} ajan",
+    "agentCount_other": "{{count}} ajan",
+    "lobby": "Lobi",
+    "lobbyHint": "Henüz proje yok",
+    "assistant": "asistan",
+    "noBoss": "Patron henüz gelmedi.",
+    "noRooms": "Henüz proje yok. Patron bir proje klasörüne ajan aldığında, o projenin odası burada görünür."
   }
 }
