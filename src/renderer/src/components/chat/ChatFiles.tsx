@@ -14,7 +14,7 @@
 import { memo, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { fileName, fileOpenKind, resolveFileRef, type FileOpenKind } from '@shared/chatFiles';
+import { confirmFileGuesses, fileName, fileOpenKind, resolveFileRef, viewerPath, type FileGuess, type FileOpenKind } from '@shared/chatFiles';
 import { useWorkspaceImage } from '@/hooks/useWorkspaceImage';
 import { useStore } from '@/store/store';
 import { ownerOfPath } from '@/ide/ownerOfPath';
@@ -50,20 +50,21 @@ async function realFile(abs: string): Promise<string | null> {
 }
 
 /** Resolve and check a message's file names. Nothing is checked until `active`. */
-export function useChatFiles(cwd: string | undefined, refs: readonly string[], active: boolean): ChatFile[] {
+export function useChatFiles(cwd: string | undefined, refs: readonly FileGuess[], active: boolean): ChatFile[] {
   const [files, setFiles] = useState<ChatFile[]>([]);
-  const key = refs.join('\n');
+  const key = refs.map((g) => g.ref).join('\n');
   useEffect(() => {
     if (!active || !refs.length) { setFiles([]); return; }
     let alive = true;
     void (async () => {
       const out: ChatFile[] = [];
       const seen = new Set<string>();
-      for (const ref of refs) {
+      // A path with a space in it is one file only if the disk has the whole of it.
+      const confirmed = await confirmFileGuesses(refs, (ref) => {
         const abs = resolveFileRef(cwd, ref);
-        if (!abs) continue;
-        const real = await realFile(abs);
-        if (!real) continue;
+        return abs ? realFile(abs) : Promise.resolve(null);
+      });
+      for (const real of confirmed) {
         const k = real.replace(/\\/g, '/').toLowerCase();
         if (seen.has(k)) continue;
         seen.add(k);
@@ -100,7 +101,9 @@ export async function openChatFile(file: Pick<ChatFile, 'path' | 'kind'>): Promi
     } else if (file.kind === 'viewer') {
       const st = useStore.getState();
       // The app's own viewer reads a file inside a workspace it knows.
-      if (ownerOfPath(st.agents, file.path)) { st.openFileInIde(file.path); return; }
+      const owner = ownerOfPath(st.agents, file.path);
+      const inViewer = owner?.cwd ? viewerPath(owner.cwd, file.path) : null;
+      if (inViewer) { st.openFileInIde(inViewer); return; }
       const res = await window.cth.openDocument(file.path);
       if (res.ok) return;
     }
@@ -211,7 +214,7 @@ export interface ChatFileRowProps {
   /** The agent's folder: what a relative name is read against. */
   cwd: string | undefined;
   /** Names as the message wrote them, absolute or relative. */
-  refs: readonly string[];
+  refs: readonly FileGuess[];
 }
 
 /** The pictures and file chips under one message. Draws nothing until it has

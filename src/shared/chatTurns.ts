@@ -135,9 +135,29 @@ export function classifyPrompt(text: string): Pick<ChatPrompt, 'kind' | 'text' |
     return { kind: 'auto', text: summary ? summary[1].replace(/\s+/g, ' ').trim().slice(0, 300) : '' };
   }
   if (/^\[Request interrupted by user/.test(t)) return { kind: 'auto', text: t.replace(/^\[|\]$/g, '') };
-  // Any other prompt that opens with a tag is the engine's or the app's, never typed.
-  if (/^<[a-z][\w-]*[\s/>]/i.test(t)) return { kind: 'auto', text: '' };
+  // A prompt that opens with one of the engines' own wrappers was never typed.
+  // Not every tag: a person does type `<div class="x"> will not centre, why?`.
+  if (engineWrapped(t)) return { kind: 'auto', text: '' };
   return { kind: 'person', text: t };
+}
+
+/** The wrappers the engines are known to use, taken as theirs even when the
+ *  text was cut before the closing tag. */
+const ENGINE_TAG = /^<(?:system-reminder|command-(?:name|message|args|contents)|local-command-(?:stdout|stderr|caveat)|bash-(?:input|stdout|stderr)|user-prompt-submit-hook|persisted-output|environment_context|user_instructions|user_shell_command|turn_aborted)[\s/>]/i;
+/** Any other tag an engine could wrap a prompt in: two or more words joined by
+ *  a hyphen or an underscore. */
+const WRAPPER_OPEN = /^<([a-z][a-z0-9]*[-_][\w-]*)(?:\s[^<>]*)?(\/?)>/i;
+
+/**
+ * Is this prompt one an engine or the app wrapped, not one a person typed?
+ * A known wrapper, or a hyphenated tag that is a whole block: closed further
+ * on, or closing itself. A person does start a question with a tag (`<div>`,
+ * `<my-widget> does not render, why?`), and that one is left open.
+ */
+function engineWrapped(t: string): boolean {
+  if (ENGINE_TAG.test(t)) return true;
+  const m = WRAPPER_OPEN.exec(t);
+  return !!m && (m[2] === '/' || t.includes(`</${m[1]}>`));
 }
 
 /** Group a chat feed into turns and dividers, oldest first. */
@@ -242,7 +262,7 @@ export function stepCategory(step: ChatStep): StepCategory {
   if (step.kind === 'note') return 'note';
   const name = toolName(step).trim().toLowerCase();
   for (const [re, cat] of CATEGORY) if (re.test(name)) return cat;
-  if (/(?:^|[._-])(?:send|reply|message|mail)(?:$|[._-])|hive/.test(name)) return 'message';
+  if (/(?:^|[._-])(?:send|reply|message|mail|hive)(?:$|[._-])/.test(name)) return 'message';
   return 'tool';
 }
 

@@ -28,8 +28,8 @@ import { canOpenExternally } from '../shared/chatFiles';
 export type OpenRefusal = 'bad-request' | 'not-found' | 'not-a-file' | 'not-local' | 'type-not-allowed';
 export type OpenVerdict = { ok: true; path: string } | { ok: false; error: OpenRefusal };
 
-/** `\\server\share`, `//server/share`, and the `\\?\` / `\\.\` device forms. */
-const REMOTE = /^(?:\\\\|\/\/)/;
+/** `\\server\share`, `//server/share`, the mixed `/\server/share` that the system folds into one, and the `\\?\` / `\\.\` device forms. */
+const REMOTE = /^[\\/]{2}/;
 
 export async function openableDocument(p: unknown): Promise<OpenVerdict> {
   if (typeof p !== 'string' || !p.length || p.length > 4096 || p.includes('\0') || !path.isAbsolute(p)) {
@@ -37,7 +37,10 @@ export async function openableDocument(p: unknown): Promise<OpenVerdict> {
   }
   if (REMOTE.test(p)) return { ok: false, error: 'not-local' };
   let real: string;
-  try { real = await fsp.realpath(p); } catch { return { ok: false, error: 'not-found' }; }
+  // As the system will read it, checked before the disk is touched at all.
+  const full = path.resolve(p);
+  if (REMOTE.test(full)) return { ok: false, error: 'not-local' };
+  try { real = await fsp.realpath(full); } catch { return { ok: false, error: 'not-found' }; }
   if (REMOTE.test(real)) return { ok: false, error: 'not-local' };
   try {
     if (!(await fsp.stat(real)).isFile()) return { ok: false, error: 'not-a-file' };

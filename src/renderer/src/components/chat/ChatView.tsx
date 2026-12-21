@@ -31,7 +31,7 @@ import {
   type ChatTurn,
   type StepCategory
 } from '@shared/chatTurns';
-import { fileRefsIn } from '@shared/chatFiles';
+import { fileGuessOf, fileGuessesIn } from '@shared/chatFiles';
 import { useStore, type Agent } from '@/store/store';
 import { useRtl } from '@/i18n/useDirection';
 import { MarkdownPreview } from '@/markdown/MarkdownPreview';
@@ -47,6 +47,11 @@ import './chat.css';
 const BUSY: ReadonlySet<string> = new Set(['thinking', 'working', 'compacting', 'looping']);
 /** A turn that began this long before "busy" was first seen is still that run's turn. */
 const SAME_RUN_MS = 20_000;
+/** A reply longer than this is shown as plain text. Formatting a very long one
+ *  holds the window still while it is worked out (seconds for 60,000 characters
+ *  of one-line JSON or of unclosed links), and that would be paid again on every
+ *  switch back to the tab. */
+const MARKDOWN_MAX = 12_000;
 /** While it works, only the newest few steps are listed. */
 const LIVE_STEPS = 6;
 /** The compaction markers main writes (main/historyNormalize.ts). */
@@ -109,7 +114,7 @@ function Rule({ children, title }: { children: ReactNode; title?: string }) {
 /* ---- what started a turn -------------------------------------------------- */
 
 function PersonBubble({ text, cwd, note, faded }: { text: string; cwd: string | undefined; note?: string; faded?: boolean }) {
-  const refs = useMemo(() => fileRefsIn(text), [text]);
+  const refs = useMemo(() => fileGuessesIn(text), [text]);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', padding: '6px 12px 2px' }}>
       <div style={{
@@ -297,15 +302,16 @@ const TurnView = memo(function TurnView({ turn, running, label, elapsed, agentNa
   const { t } = useTranslation();
   const reply = turn.reply;
   const refs = useMemo(() => {
-    const out = reply ? fileRefsIn(reply.text) : [];
-    const seen = new Set(out.map((r) => r.toLowerCase()));
+    const out = reply ? fileGuessesIn(reply.text) : [];
+    const seen = new Set(out.map((g) => g.ref.toLowerCase()));
+    let wrote = 0;
     // What it wrote or changed in this turn is offered too, named or not.
     for (const s of turn.steps) {
-      if (!s.path || out.length >= 12) continue;
+      if (!s.path || wrote >= 12) continue;
       const cat = stepCategory(s);
       if (cat !== 'write' && cat !== 'edit') continue;
       const k = s.path.toLowerCase();
-      if (!seen.has(k)) { seen.add(k); out.push(s.path); }
+      if (!seen.has(k)) { seen.add(k); out.push(fileGuessOf(s.path, wrote++)); }
     }
     return out;
     // The step count stands for the steps: they only ever grow.
@@ -326,7 +332,9 @@ const TurnView = memo(function TurnView({ turn, running, label, elapsed, agentNa
           <Steps turn={turn} running={running} label={label} elapsed={elapsed} cwd={cwd} />
           {reply && (
             <div className="cth-chat-reply">
-              <MarkdownPreview source={reply.text} variant="card" root={cwd} />
+              {reply.text.length > MARKDOWN_MAX
+                ? <Clamp text={reply.text} lines={40} style={{ fontFamily: 'var(--cth-font-ui)', fontSize: 13, lineHeight: '20px', color: 'var(--cth-ink-900)' }} />
+                : <MarkdownPreview source={reply.text} variant="card" root={cwd} />}
               {reply.truncated && <small style={muted}>{t('history.cut')}</small>}
             </div>
           )}
@@ -359,7 +367,7 @@ export interface ChatViewProps {
 export function ChatView({ agent, onOpenTerminal, onStream }: ChatViewProps) {
   const { t } = useTranslation();
   const busy = BUSY.has(agent.status) && !agent.exit && !agent.sleeping;
-  const feed = useChatFeed(agent.id, busy);
+  const feed = useChatFeed(agent.id, busy, agent.provider);
   usePtyStreamTap(onStream ? agent.ptyId : undefined, onStream ?? noop);
   const entries = useMemo(() => buildTurns(feed.win.items), [feed.win.items]);
 
@@ -380,10 +388,26 @@ export function ChatView({ agent, onOpenTerminal, onStream }: ChatViewProps) {
   // going: the record's own time for the newest turn is the truth then.
   const [busySince, setBusySince] = useState<number | null>(null);
   const opened = useRef(true);
+  // Stopped to ask the person something: the turn is held, not over, and its
+  // clock goes on from where it was once the answer is in.
+  // (Michael is 'blocked' then, any other agent 'waiting'.) Holds the time the
+  // stop began: a message sent since then is a new turn, with a clock of its own.
+  const held = useRef<number | null>(null);
+  const holding = agent.status === 'blocked' || agent.status === 'waiting';
   useEffect(() => {
-    setBusySince(busy && !opened.current ? Date.now() : null);
+    if (busy) {
+      const since = held.current;
+      held.current = null;
+      const fresh = since === null || (useStore.getState().sentLog[agent.id] ?? []).some((e) => e.ts >= since);
+      if (fresh) setBusySince(opened.current ? null : Date.now());
+    } else if (holding) {
+      if (held.current === null) held.current = Date.now();
+    } else {
+      held.current = null;
+      setBusySince(null);
+    }
     opened.current = false;
-  }, [busy]);
+  }, [busy, holding, agent.id]);
   const openedAt = useRef(Date.now());
 
   let last: ChatTurn | null = null;

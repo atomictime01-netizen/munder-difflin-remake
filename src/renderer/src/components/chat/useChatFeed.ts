@@ -21,7 +21,8 @@ export interface ChatFeed {
   reload: () => Promise<void>;
 }
 
-export function useChatFeed(agentId: string, busy: boolean): ChatFeed {
+/** @param engine the agent's engine: a change of it is a different record, read afresh. */
+export function useChatFeed(agentId: string, busy: boolean, engine?: string): ChatFeed {
   const [win, setWin] = useState<HistoryWindow>(EMPTY_WINDOW);
   const [loading, setLoading] = useState(false);
   const [first, setFirst] = useState(true);
@@ -71,14 +72,15 @@ export function useChatFeed(agentId: string, busy: boolean): ChatFeed {
     setWin(EMPTY_WINDOW);
     setFirst(true);
     void reload();
-  }, [agentId, reload]);
+  }, [agentId, engine, reload]);
 
   // Follow. No file yet (a session that has not written one): try the tail again.
   useEffect(() => {
     const tick = (): void => {
       const w = winRef.current;
       if (inFlight.current) return;
-      if (!w.fileId) { void reload(); return; }
+      // An engine the reader does not know stays unknown: asking again changes nothing.
+      if (!w.fileId) { if (w.unavailable !== 'unsupported-provider') void reload(); return; }
       if (!w.live) return;
       inFlight.current = true;
       window.cth.historyPage({ agentId, detail: 'chat', after: w.end }).then((page) => {

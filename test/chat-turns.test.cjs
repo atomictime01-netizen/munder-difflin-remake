@@ -204,3 +204,49 @@ test('code the engine ran for itself reads as the code, and a wait as a wait', (
   // Arguments with nothing to run are left as they came.
   assert.equal(stepDetail(step('wait', 'wait: {"cell_id":"4","yield_time_ms":1000}')), '{"cell_id":"4","yield_time_ms":1000}');
 });
+
+/* ---- found in review ------------------------------------------------------ */
+
+test('a message the person typed that opens with a tag is still theirs', () => {
+  const typed = '<div class="x"> will not centre, why?';
+  assert.deepEqual(classifyPrompt(typed), { kind: 'person', text: typed });
+  assert.equal(classifyPrompt('<Button onClick={go}> does nothing').kind, 'person');
+  // The engines' own wrappers are not.
+  for (const own of [
+    '<system-reminder>\nremember the rules\n</system-reminder>',
+    '<command-name>/compact</command-name>',
+    '<local-command-stdout>done</local-command-stdout>',
+    '<bash-input>ls</bash-input>',
+    '<environment_context>\n  <cwd>/w</cwd>\n</environment_context>',
+    '<user_instructions>be brief</user_instructions>'
+  ]) assert.equal(classifyPrompt(own).kind, 'auto', own);
+  const entries = buildTurns([item('user', typed, 1000), item('assistant', 'Add display: flex to the parent.', 2000)]);
+  assert.equal(entries[0].prompt.kind, 'person');
+  assert.equal(entries[0].prompt.text, typed);
+});
+
+test('a tool is a message by its name, not by letters inside another word', () => {
+  const cat = (tool) => stepCategory({ id: '1', kind: 'tool', at: null, text: `${tool}: x`, tool });
+  assert.equal(cat('mcp__archive__search'), 'tool');
+  assert.equal(cat('mcp__archive__get'), 'tool');
+  assert.equal(cat('hive.send_message'), 'message');
+  assert.equal(cat('mcp__hive__inbox'), 'message');
+  assert.equal(cat('hive'), 'message');
+});
+
+/* ---- found in the second review ------------------------------------------- */
+
+test('a question that opens with a custom element is the person\'s; a wrapped block is the engine\'s', () => {
+  for (const typed of [
+    '<my-component> does not render, why?',
+    '<ion-button> click does nothing',
+    '<router-link to="/x"> does not navigate',
+    '<my_tag> in xml'
+  ]) assert.deepEqual(classifyPrompt(typed), { kind: 'person', text: typed }, typed);
+  // A whole block (closed, or closing itself), whatever its name.
+  assert.equal(classifyPrompt('<teammate-message from="a">hi</teammate-message>').kind, 'auto');
+  assert.equal(classifyPrompt('<artifact-content-authored-by-others/>\nThe summarized conversation…').kind, 'auto');
+  // A known wrapper whose end was cut off with the rest of a long text.
+  assert.equal(classifyPrompt('<system-reminder>\nremember the rules, and then a great deal more').kind, 'auto');
+  assert.equal(classifyPrompt('<local-command-stdout>line 1\nline 2').kind, 'auto');
+});
