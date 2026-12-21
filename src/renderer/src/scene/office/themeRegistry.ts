@@ -101,6 +101,16 @@ export interface ThemeCast {
   defaultCharacter: string;
 }
 
+/** A group of desks that one project's team shares, and where its name sign
+ *  goes. Seats are spawn-point names, in the order they fill up. */
+export interface SeatPod {
+  id: string;
+  seatNames: string[];
+  /** Centre of the name sign, in map px. `floor`: painted on the floor, so
+   *  people walk over it, instead of hung on a wall. */
+  sign: Readonly<{ x: number; y: number; floor?: boolean }>;
+}
+
 /** Everything the scene reads about the office. */
 export interface ThemeConfig {
   /** Raw Tiled JSON text; parsed + tileset-patched by themeLoader. */
@@ -110,6 +120,8 @@ export interface ThemeConfig {
   tilesets: TilesetEntry[];
   /** Desk-claim order, by spawn-point name (seat 0 = god / desk-ceo). */
   primarySeatNames: string[];
+  /** Groups of desks a project's team sits at together (officePods.ts). */
+  seatPods: SeatPod[];
   /** Paired café table seats, in order. */
   cafeSeatNames: string[];
   /** Café standing spots: [spawn-point name, kind]. */
@@ -140,6 +152,23 @@ export const OFFICE_THEME: ThemeConfig = {
     'desk-chief-architect', 'desk-product-manager', 'desk-team-lead',
     'desk-backend-engineer', 'desk-ui-ux-expert', 'desk-data-engineer',
     'desk-project-manager', 'desk-market-researcher', 'desk-agent-organizer',
+  ],
+  seatPods: [
+    // The open floor's two rows. The north row's sign hangs on the wall above
+    // its left end; the south row's is painted on the floor below it, so each
+    // sign is on its own row's outer side and cannot be read as the other's.
+    { id: 'row-north', seatNames: ['pc-1', 'pc-2', 'pc-3', 'pc-4', 'pc-5', 'pc-6'], sign: { x: 48, y: 167 } },
+    {
+      id: 'row-south',
+      seatNames: [
+        'desk-team-lead', 'desk-backend-engineer', 'desk-product-manager',
+        'desk-data-engineer', 'desk-project-manager', 'desk-market-researcher',
+      ],
+      sign: { x: 88, y: 329, floor: true },
+    },
+    // The two small rooms, signed on their north walls.
+    { id: 'war-room', seatNames: ['desk-agent-organizer', 'warroom-seat'], sign: { x: 352, y: 40 } },
+    { id: 'corner-office', seatNames: ['desk-chief-architect', 'desk-ui-ux-expert'], sign: { x: 472, y: 40 } },
   ],
   cafeSeatNames: ['cafe-seat-1', 'cafe-seat-2', 'cafe-seat-3', 'cafe-seat-4'],
   cafeStands: [

@@ -400,6 +400,17 @@ export class Character {
     this.moveTo(tile);
   }
 
+  /** Give this agent another home desk (its project's pod changed). An agent
+   *  sitting at the old desk, or on its way there, walks to the new one. Any
+   *  other agent (roaming, on a break, waiting at the door) finds the new desk
+   *  the next time it goes to sit. */
+  setDesk(tile: { x: number; y: number }, direction: Direction): void {
+    const home = this.isSittingAtDesk() || this.pendingSit;
+    this.deskTile = { x: tile.x, y: tile.y };
+    this.seatDirection = direction;
+    if (home) this.walkToDeskAndSit(this.glowOn);
+  }
+
   repositionTo(tx: number, ty: number): void {
     this.deskTile = { x: tx, y: ty };
     const pos = this.mapRenderer.tileToPixel(tx, ty);

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { floorPowerPreference, recordFloorRenderer } from '../graphicsProbe';
-import { Application, Container, Graphics, Ticker, Texture } from 'pixi.js';
+import { Application, Container, Graphics, Text, Ticker, Texture } from 'pixi.js';
 // PixiJS uses new Function() internally, blocked by Electron CSP — this patches it.
 import 'pixi.js/unsafe-eval';
 import { useStore, type Agent } from '@/store/store';
@@ -28,6 +28,8 @@ import { currentSeason, subscribeSeason } from '@/design/season';
 import { planHalloween } from './seasonPlan';
 import { SeasonDecor } from './SeasonDecor';
 import { floorActionWord } from '@shared/floorActionWord';
+import { buildProjectMap } from '@shared/projectRooms';
+import { planPods, podSignText, type PodPlan, type PodSpec } from '@shared/officePods';
 import type { TFunction } from 'i18next';
 import { floorPaused, applyFloorPause, drawOnceWhilePaused, drawSettledWhilePaused, FLOOR_MAX_FPS } from './floorPause';
 
@@ -285,13 +287,12 @@ export function OfficeFloor() {
     appRef.current = app;
 
     const runtimes = new Map<string, Runtime>();
-    const seatClaims = new Set<number>();
-    // Agent ids mid addCharacter (seat claimed, sprite frames still loading,
-    // not yet in runtimes). syncAgents runs on every store update, including
-    // the pty parser's per chunk status writes, so without this guard one agent
-    // could get addCharacter several times before the first call finished: each
-    // claimed its own seat and made its own Character, only the last landed in
-    // runtimes, and the others were orphaned with their seats drained.
+    // Agent ids mid addCharacter (sprite frames still loading, not yet in
+    // runtimes). syncAgents runs on every store update, including the pty
+    // parser's per chunk status writes, so without this guard one agent could
+    // get addCharacter several times before the first call finished: each made
+    // its own Character, only the last landed in runtimes, and the others were
+    // orphaned on the floor.
     const pendingAdds = new Set<string>();
     // In-flight message envelopes (sender desk → recipient desk). Capped so a
     // broadcast doesn't bury the floor in paper.
@@ -390,9 +391,10 @@ export function OfficeFloor() {
       calG.rect(8, 11, 2, 2).fill(0xc94f4f);                  // today, circled red
       charLayer.addChild(calG);
 
-      // Build the ordered seat list once: PC desks + named desks first, then
-      // conference-room chairs as overflow. Each agent claims one and stays there;
-      // they never wander off it (except when blocked, or on a coffee break).
+      // Build the seat list once: PC desks + named desks first, then
+      // conference-room chairs as overflow. Each agent has one and stays there
+      // (except when blocked, or on a coffee break) until its project's pod
+      // changes — see "Project pods" below.
       const seatTiles: Tile[] = [];
       const seatSeen = new Set<string>();
       const addSeat = (t?: Tile) => {
@@ -403,6 +405,9 @@ export function OfficeFloor() {
         seatTiles.push({ x: t.x, y: t.y });
       };
       for (const name of theme.primarySeatNames) addSeat(mapRenderer.getSpawnPoint(name));
+      for (const pod of theme.seatPods) {
+        for (const name of pod.seatNames) addSeat(mapRenderer.getSpawnPoint(name));
+      }
       const addZoneSeats = (zone: string) => {
         const z = mapRenderer.getZone(zone);
         if (!z) return;
@@ -437,15 +442,107 @@ export function OfficeFloor() {
       if (waitTiles.length === 0) waitTiles.push(entrance);
 
       // Seat 0 is desk-ceo — "Michael's room" — reserved for the god agent.
-      // All other workers claim seats from 1 onward.
       const GOD_SEAT = 0;
-      const claimSeat = (agent: Agent): number | null => {
-        if (agent.isGod) { seatClaims.add(GOD_SEAT); return GOD_SEAT; }
-        for (let i = 1; i < seatTiles.length; i++) {
-          if (!seatClaims.has(i)) { seatClaims.add(i); return i; }
+
+      // ─── Project pods: agents on the same project sit together ────────────
+      // Each project's team gets a pod (a row of the open floor, or one of the
+      // two small rooms) with the project's name on a sign. officePods.ts
+      // decides who sits where and keeps seats steady from one roster to the
+      // next; here the plan is redone when the roster's projects change, and
+      // syncAgents walks anyone whose desk changed over to the new one.
+      const seatNumberAt = new Map<string, number>();
+      seatTiles.forEach((tile, i) => seatNumberAt.set(`${tile.x},${tile.y}`, i));
+      const pods: PodSpec[] = [];
+      const podSeats = new Set<number>([GOD_SEAT]);
+      for (const pod of theme.seatPods) {
+        const seats: number[] = [];
+        for (const name of pod.seatNames) {
+          const at = mapRenderer.getSpawnPoint(name);
+          const n = at ? seatNumberAt.get(`${at.x},${at.y}`) : undefined;
+          if (n !== undefined && !podSeats.has(n)) { seats.push(n); podSeats.add(n); }
         }
-        return null;
+        if (seats.length > 0) pods.push({ id: pod.id, seats });
+      }
+      const spareSeats = seatTiles.map((_, i) => i).filter((i) => !podSeats.has(i));
+
+      // One name sign per pod, shown while a project owns the pod. Same face as
+      // the nameplates (Character.ts) so the floor's labels read as one family;
+      // square and solid where those are round and see-through, so a sign reads
+      // as part of the room and not as somebody's name.
+      const POD_SIGN_PAD_X = 3;
+      const POD_SIGN_PAD_Y = 1;
+      const podSigns = new Map<string, { box: Container; plate: Graphics; text: Text }>();
+      for (const pod of theme.seatPods) {
+        const box = new Container();
+        box.eventMode = 'none';
+        box.visible = false;
+        box.position.set(pod.sign.x, pod.sign.y);
+        // A floor sign sorts under everyone; a wall sign sorts like the wall
+        // props, behind whoever stands in front of it.
+        box.zIndex = pod.sign.floor ? 0 : pod.sign.y + 8;
+        const plate = new Graphics();
+        const text = new Text({
+          text: '',
+          style: {
+            fontSize: 6,
+            fontWeight: 'bold',
+            fill: colors.cream[50],
+            fontFamily: 'monospace',
+            align: 'center'
+          }
+        });
+        text.anchor.set(0.5, 0.5);
+        box.addChild(plate);
+        box.addChild(text);
+        charLayer.addChild(box);
+        podSigns.set(pod.id, { box, plate, text });
+      }
+      const drawPodSigns = (labelOfPod: Map<string, string>): void => {
+        for (const [podId, sign] of podSigns) {
+          const label = labelOfPod.get(podId);
+          sign.box.visible = !!label;
+          if (!label) continue;
+          sign.text.text = podSignText(label);
+          const w = Math.ceil(sign.text.width) + POD_SIGN_PAD_X * 2;
+          const h = Math.ceil(sign.text.height) + POD_SIGN_PAD_Y * 2;
+          const x = -Math.round(w / 2), y = -Math.round(h / 2);
+          sign.plate.clear()
+            .rect(x - 1, y - 1, w + 2, h + 2).fill(colors.cream[50])
+            .rect(x, y, w, h).fill(colors.ink[900]);
+        }
       };
+
+      let podPlan: PodPlan | null = null;
+      let podPlanFor = '';
+      /** Redo the seating plan when who is on which project has changed. */
+      const planSeats = (agents: Agent[]): void => {
+        const rosterKey = agents
+          .map((a) => [a.id, a.project ?? '', a.isGod ? 1 : 0, a.isAssistant ? 1 : 0, a.archived ? 1 : 0].join('\u0001'))
+          .join('\u0002');
+        if (podPlan && rosterKey === podPlanFor) return;
+        podPlanFor = rosterKey;
+        const rooms = buildProjectMap(agents).rooms.filter((room) => !room.lobby);
+        const inTeam = new Set<string>();
+        for (const room of rooms) for (const a of room.agents) inTeam.add(a.id);
+        podPlan = planPods({
+          groups: rooms.map((room) => ({ key: room.key, agentIds: room.agents.map((a) => a.id) })),
+          // Everyone on the floor with no project team: the Lobby, the boss's
+          // assistant, archived agents the store still lists.
+          loose: agents.filter((a) => !a.isGod && !inTeam.has(a.id)).map((a) => a.id),
+          pods,
+          spare: spareSeats,
+          seatAt: (seat) => seatTiles[seat],
+          prev: podPlan
+        });
+        const labelOfPod = new Map<string, string>();
+        for (const room of rooms) {
+          const podId = podPlan.podOf.get(room.key);
+          if (podId) labelOfPod.set(podId, room.label);
+        }
+        drawPodSigns(labelOfPod);
+      };
+      const seatFor = (agent: Agent): number | null =>
+        agent.isGod ? GOD_SEAT : podPlan?.seatOf.get(agent.id) ?? null;
 
       // Face a seated agent toward their desk (the adjacent non-walkable
       // furniture). Standard desks put the monitor to the north and the chair to
@@ -1447,31 +1544,44 @@ export function OfficeFloor() {
         }
       });
 
+      const seatTileFor = (seatIndex: number | null): Tile =>
+        (seatIndex != null ? seatTiles[seatIndex] : undefined)
+          ?? mapRenderer.getSpawnPoint('entrance')
+          ?? { x: 2, y: 2 };
+
+      /** Fit out the agent's desk. Standard desks paint the 2×2 PC monitor two
+       *  rows above the seat — give those a DeskScreen (lights up while seated)
+       *  and a cup spot beside the monitor, exactly where the tileset's
+       *  baked-in mug used to sit before we cleared it (desks start clean now;
+       *  cups only exist where an agent actually carried one). */
+      const fitDesk = (rt: Runtime, seatTile: Tile): void => {
+        rt.screen?.destroy();
+        rt.screen = undefined;
+        if (mapRenderer.gidAt('furniture-above', seatTile.x, seatTile.y - 2) === theme.monitor.offTopLeftGid) {
+          const top = { x: seatTile.x, y: seatTile.y - 2 };
+          rt.screen = new DeskScreen(mapRenderer, top, theme.monitor);
+          charLayer.addChild(rt.screen.container);
+          const ts2 = mapRenderer.tileSize;
+          rt.character.setCupSpot({ x: top.x * ts2 + 18, y: top.y * ts2 + 23 });
+        } else {
+          rt.character.setCupSpot(null);
+        }
+      };
+
       const addCharacter = async (agent: Agent) => {
         // A custom avatar or a preset is not in the theme's roster; castMemberFor
         // gives it the same shape, and the painter draws it from its recipe.
         const custom = theme.cast.byName[agent.character] ? undefined : castMemberFor(agent.character);
         const charName = theme.cast.byName[agent.character] || custom ? agent.character : theme.cast.defaultCharacter;
         const member = theme.cast.byName[charName] ?? custom ?? theme.cast.byName[theme.cast.defaultCharacter];
-        const seatIndex = claimSeat(agent);
-        const seatTile: Tile = (seatIndex != null ? seatTiles[seatIndex] : undefined)
-          ?? mapRenderer.getSpawnPoint('entrance')
-          ?? { x: 2, y: 2 };
-        const waitTile = waitTiles[(seatIndex ?? 0) % waitTiles.length];
-        let frames: Awaited<ReturnType<typeof theme.cast.getFrames>>;
-        try {
-          frames = await theme.cast.getFrames(charName);
-        } catch (err) {
-          // Give the seat back, or a failed load would hold it for good.
-          if (seatIndex != null) seatClaims.delete(seatIndex);
-          throw err;
-        }
+        const frames = await theme.cast.getFrames(charName);
         // Bail if the agent was removed (or scene torn down) while loading.
         if (mountIdRef.current !== mountId) return;
-        if (!useStore.getState().agents.some((a) => a.id === agent.id)) {
-          if (seatIndex != null) seatClaims.delete(seatIndex);
-          return;
-        }
+        if (!useStore.getState().agents.some((a) => a.id === agent.id)) return;
+        // Read the seat only now: the plan may have changed during the load.
+        const seatIndex = seatFor(agent);
+        const seatTile = seatTileFor(seatIndex);
+        const waitTile = waitTiles[(seatIndex ?? 0) % waitTiles.length];
         const character = new Character({
           agentId: agent.id,
           displayName: agent.name,
@@ -1486,20 +1596,32 @@ export function OfficeFloor() {
         });
         character.show(charLayer);
         const rt: Runtime = { character, seatIndex, waitTile, charName };
-        // Standard desks paint the 2×2 PC monitor two rows above the seat —
-        // give those a DeskScreen (lights up while seated) and a cup spot
-        // beside the monitor, exactly where the tileset's baked-in mug used
-        // to sit before we cleared it (desks start clean now; cups only exist
-        // where an agent actually carried one).
-        if (mapRenderer.gidAt('furniture-above', seatTile.x, seatTile.y - 2) === theme.monitor.offTopLeftGid) {
-          const top = { x: seatTile.x, y: seatTile.y - 2 };
-          rt.screen = new DeskScreen(mapRenderer, top, theme.monitor);
-          charLayer.addChild(rt.screen.container);
-          const ts2 = mapRenderer.tileSize;
-          character.setCupSpot({ x: top.x * ts2 + 18, y: top.y * ts2 + 23 });
-        }
+        fitDesk(rt, seatTile);
         runtimes.set(agent.id, rt);
         applyState(agent, rt, true);
+      };
+
+      /** The agent's project pod changed: hand it the new desk. It walks over
+       *  by itself if it was sitting at the old one (Character.setDesk). */
+      const moveSeat = (rt: Runtime, seatIndex: number | null): void => {
+        const seatTile = seatTileFor(seatIndex);
+        rt.seatIndex = seatIndex;
+        rt.waitTile = waitTiles[(seatIndex ?? 0) % waitTiles.length];
+        // A mug parked on the old desk comes along if the new desk has a spot
+        // for one; otherwise facilities racks it, as for an agent that leaves,
+        // so the finite cup stock cannot leak.
+        const c = rt.character;
+        const hadCup = c.hasCupOnDesk();
+        if (hadCup) c.setCupOnDesk(false);
+        fitDesk(rt, seatTile);
+        if (hadCup) {
+          c.setCupOnDesk(true);
+          if (!c.hasCupOnDesk()) {
+            cleanCups = Math.min(MAX_CUPS, cleanCups + 1);
+            drawTray();
+          }
+        }
+        c.setDesk(seatTile, facingForSeat(seatTile));
       };
 
       const removeCharacter = (id: string) => {
@@ -1518,7 +1640,6 @@ export function OfficeFloor() {
           cleanCups = Math.min(MAX_CUPS, cleanCups + 1);
           drawTray();
         }
-        if (rt.seatIndex != null) seatClaims.delete(rt.seatIndex);
         rt.screen?.destroy();
         rt.character.hide(0);
         // give the fade-out a moment, then destroy
@@ -1665,6 +1786,7 @@ export function OfficeFloor() {
 
       const syncAgents = () => {
         const { agents } = useStore.getState();
+        planSeats(agents);
         const present = new Set(agents.map((a) => a.id));
         for (const id of Array.from(runtimes.keys())) {
           if (!present.has(id)) removeCharacter(id);
@@ -1687,6 +1809,8 @@ export function OfficeFloor() {
           }
           else {
             rt.character.setName(agent.name);
+            const seatIndex = seatFor(agent);
+            if (seatIndex !== rt.seatIndex) moveSeat(rt, seatIndex);
             applyState(agent, rt);
           }
         }
